@@ -17,7 +17,7 @@ consumer: it ships as a full template instantiated per project at
 delivery time.
 
 The packaged test guides (`mdfs/data/guides/*.md`) are **not** a preset:
-`mdfs init` delivers them by default into `.mdfs/tests/` (plain copies,
+`mdfs init` delivers them by default into `.mdfs/guides/` (plain copies,
 no placeholders). They are the methodology for checking the core rules
 in a live chat and never enter the rules — so they never enter a bundle.
 """
@@ -38,9 +38,9 @@ PROJECT_PLACEHOLDER = "<project>"
 PREFIX_PLACEHOLDER = "<PREFIX>"
 
 # Packaged test guides — chat-side scenarios for verifying the core
-# rules. Delivered by `mdfs init` into `.mdfs/tests/`, never into the
+# rules. Delivered by `mdfs init` into `.mdfs/guides/`, never into the
 # rules (they are methodology, not rule files).
-TEST_GUIDES_DIR = DATA_DIR / "guides"
+GUIDES_DIR = DATA_DIR / "guides"
 
 
 def available_presets() -> dict[str, list[str]]:
@@ -146,8 +146,8 @@ def install_presets(
     return written
 
 
-def unpack_test_guides(tests_dir: str | Path) -> list[Path]:
-    """Copy the packaged test guides into `.mdfs/tests/`.
+def unpack_guides(guides_dir: str | Path) -> list[Path]:
+    """Copy the packaged test guides into `.mdfs/guides/`.
 
     `mdfs init` delivers `mdfs/data/guides/*.md` with every run — the
     chat-side methodology for verifying the core rules. The guides are
@@ -156,15 +156,15 @@ def unpack_test_guides(tests_dir: str | Path) -> list[Path]:
     files are left untouched — never overwrite user edits.
 
     Args:
-        tests_dir: Target tests directory (created when missing)
+        guides_dir: Target guides directory (created when missing)
 
     Returns:
         Paths of the files written (empty when everything already exists)
     """
-    dst = Path(tests_dir)
+    dst = Path(guides_dir)
     dst.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
-    for path in sorted(TEST_GUIDES_DIR.glob("*.md")):
+    for path in sorted(GUIDES_DIR.glob("*.md")):
         if not path.is_file():
             continue
         target = dst / path.name

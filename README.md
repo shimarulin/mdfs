@@ -257,11 +257,11 @@ Creates:
 ```
 .mdfsrc.yaml         # Configuration file with default paths
 .mdfs/rules/1x-*.md  # Editable copies of the packaged core rules
-.mdfs/tests/*.md     # Test guides for verifying the core rules in a live chat
+.mdfs/guides/*.md     # Test guides for verifying the core rules in a live chat
 ```
 
 Every run also delivers the packaged test guides (`directive-cases.md`,
-`field-acceptance-test.md`) into `.mdfs/tests/` — a methodology, not rule
+`field-acceptance-test.md`) into `.mdfs/guides/` — a methodology, not rule
 files: they never enter a bundle. With `--preset NAME`
 (repeatable/comma-separated) it additionally copies packaged preset files
 into the rules directory; the glossary preset is instantiated per project
@@ -543,7 +543,7 @@ control live inside the file.
 `directive-cases.md` and `field-acceptance-test.md` are **not a preset**
 and not rule files: they are a guide — a methodology for checking the
 core rules in a live chat when you refine them. `mdfs init` writes them
-into `.mdfs/tests/` on every run (never overwriting), outside the rules
+into `.mdfs/guides/` on every run (never overwriting), outside the rules
 directory — so they never enter a bundle:
 
 - **`directive-cases.md`** — 17 cases (C01–C17) for format directives:

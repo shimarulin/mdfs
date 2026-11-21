@@ -142,14 +142,14 @@ class CommandNameCommand:
 ```
 .mdfsrc.yaml                      # Project configuration file
 .mdfs/rules/1x-*.md               # Editable copies of the packaged core rules
-.mdfs/tests/*.md                  # Test guides (delivered by every run)
+.mdfs/guides/*.md                  # Test guides (delivered by every run)
 .mdfs/rules/<preset files>        # With --preset: preset files (see Packaged presets)
 ```
 
 **Notes**:
 - Creates `.mdfsrc.yaml` configuration file
 - Seeds the rules directory with editable copies of the packaged core rules (`mdfs/data` `1x-*` files) — edit them to customize the format rules; the project copies replace the packaged core in bundles
-- Delivers the packaged test guides (`mdfs/data/guides`) into `.mdfs/tests/` with every run — the chat-side methodology for verifying the core rules; not rule files, so never part of the rules and never bundled
+- Delivers the packaged test guides (`mdfs/data/guides`) into `.mdfs/guides/` with every run — the chat-side methodology for verifying the core rules; not rule files, so never part of the rules and never bundled
 - With `--preset`, copies the preset's files into the rules directory (`mdfs/data/presets/<name>/`), substituting `<project>` (root directory name) and `<PREFIX>` (derived uppercase ID prefix) placeholders — see [Packaged presets](#packaged-presets); unknown preset names fail with exit code `1`
 - Existing rule files are **never overwritten** (safe to re-run)
 - Project rules (`0x-*` / `2x-*`) can be placed into the rules directory
@@ -481,14 +481,14 @@ Responsible for:
   (derived uppercase ID prefix) placeholders at delivery time
 - Parsing CLI `--preset` values (repeatable/comma-separated)
 - Delivering the packaged test guides (`mdfs/data/guides/*.md`) into
-  `.mdfs/tests/` — plain copies, never into the rules
+  `.mdfs/guides/` — plain copies, never into the rules
 
 **Key functions**:
 - `available_presets() -> dict[str, list[str]]` — packaged presets: name -> file names
 - `parse_preset_names(raw_values) -> list[str]` — CLI `--preset` parser
 - `derive_id_prefix(name) -> str` — uppercase ID prefix from a directory name (word initials when the name has separators, e.g. `long-remote-tests` -> `LRT`; first three letters for a single word, e.g. `mdfs` -> `MDF`)
 - `install_presets(names, rules_dir, project_name) -> list[Path]` — copy preset files with placeholder substitution; raises `ValueError` on unknown names
-- `unpack_test_guides(tests_dir) -> list[Path]` — copy the packaged test guides into `.mdfs/tests/` (never overwrites)
+- `unpack_guides(guides_dir) -> list[Path]` — copy the packaged test guides into `.mdfs/guides/` (never overwrites)
 
 **Used by**: `InitCommand` (`--preset` flag and default guide delivery)
 
@@ -693,7 +693,7 @@ Before committing changes:
 .mdfs/
 ├── .gitignore              # Prevents contexts/ and responses/ from being tracked
 ├── rules/                  # Project rules (plain .md files; 0x-*/2x-* extend the packaged core, 1x-* replaces it)
-├── tests/                  # Test guides delivered by mdfs init (methodology, not rules; tracked in git)
+├── guides/                 # Test guides delivered by mdfs init (methodology, not rules; tracked in git)
 ├── contexts/               # Generated context files (gitignored)
 │   └── <timestamp>__<label>.md
 └── responses/              # Generated response files (gitignored)
@@ -737,8 +737,8 @@ overwrites; repeatable and comma-separated flag).
 **Test guides** (not a preset): `mdfs/data/guides/directive-cases.md`,
 `field-acceptance-test.md` — the chat-side methodology for verifying the
 core rules in a live chat. Delivered by every `mdfs init` into
-`.mdfs/tests/` (plain copies, never overwritten); not rule files, so
-never part of the rules and never bundled. See `unpack_test_guides()`.
+`.mdfs/guides/` (plain copies, never overwritten); not rule files, so
+never part of the rules and never bundled. See `unpack_guides()`.
 
 **Placeholders** (substituted in any preset file at delivery):
 - `<project>` — the project root directory name (the directory holding `.mdfs`)

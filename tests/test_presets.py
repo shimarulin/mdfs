@@ -11,7 +11,7 @@ from mdfs.core.presets import (
     derive_id_prefix,
     install_presets,
     parse_preset_names,
-    unpack_test_guides,
+    unpack_guides,
 )
 
 
@@ -124,27 +124,27 @@ class TestInstallPresets(unittest.TestCase):
             self.assertIn("qwen", message)
 
 
-class TestUnpackTestGuides(unittest.TestCase):
+class TestUnpackGuides(unittest.TestCase):
 
     def test_delivers_guides_as_plain_copies(self):
-        """The packaged guides land in the tests dir as plain copies."""
+        """The packaged guides land in the guides dir as plain copies."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            tests_dir = Path(tmpdir) / ".mdfs" / "tests"
-            written = unpack_test_guides(tests_dir)
+            guides_dir = Path(tmpdir) / ".mdfs" / "guides"
+            written = unpack_guides(guides_dir)
             self.assertEqual(
                 sorted(p.name for p in written),
                 ["directive-cases.md", "field-acceptance-test.md"])
-            body = (tests_dir / "directive-cases.md").read_text(encoding="utf-8")
+            body = (guides_dir / "directive-cases.md").read_text(encoding="utf-8")
             self.assertIn("# Directive Cases", body)
 
     def test_never_overwrites_existing_guides(self):
         """Existing guides are user edits — never overwritten."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            tests_dir = Path(tmpdir) / "tests"
-            tests_dir.mkdir()
-            target = tests_dir / "directive-cases.md"
+            guides_dir = Path(tmpdir) / "guides"
+            guides_dir.mkdir()
+            target = guides_dir / "directive-cases.md"
             target.write_text("# My own cases\n", encoding="utf-8")
-            written = unpack_test_guides(tests_dir)
+            written = unpack_guides(guides_dir)
             self.assertEqual(
                 [p.name for p in written], ["field-acceptance-test.md"])
             self.assertEqual(
@@ -190,7 +190,7 @@ class TestInitPresetFlag(unittest.TestCase):
             cmd = InitCommand(argparse.Namespace(dir=str(project), preset=["tests"]))
             self.assertEqual(cmd.execute(), 1)
             guides = sorted(
-                p.name for p in (project / ".mdfs" / "tests").iterdir())
+                p.name for p in (project / ".mdfs" / "guides").iterdir())
             self.assertEqual(
                 guides, ["directive-cases.md", "field-acceptance-test.md"])
             rules = sorted(
@@ -212,7 +212,7 @@ class TestInitPresetFlag(unittest.TestCase):
                 ["10-mandatory-format-rules-header.md",
                  "11-file-output-format.md",
                  "12-markdown-links-rules.md"])
-            guides = sorted(p.name for p in (Path(tmpdir) / ".mdfs" / "tests").iterdir())
+            guides = sorted(p.name for p in (Path(tmpdir) / ".mdfs" / "guides").iterdir())
             self.assertEqual(
                 guides, ["directive-cases.md", "field-acceptance-test.md"])
 

@@ -7,7 +7,7 @@ from argparse import Namespace
 from pathlib import Path
 
 from ..config import Config
-from ..core.presets import install_presets, parse_preset_names, unpack_test_guides
+from ..core.presets import install_presets, parse_preset_names, unpack_guides
 from ..core.rules import unpack_core_rules
 from .base import BaseCommand
 
@@ -33,7 +33,7 @@ class InitCommand(BaseCommand):
         (``mdfs/data`` ``1x-*`` files). The project copies replace the
         packaged core in bundles — edit them to customize the format
         rules. Also delivers the packaged test guides (``mdfs/data/guides``)
-        into ``.mdfs/tests/`` — the chat-side methodology for verifying
+        into ``.mdfs/guides/`` — the chat-side methodology for verifying
         the core rules; they are not rule files and never enter a bundle.
         With ``--preset``, additionally copies packaged rule presets into
         the rules directory. Existing files are never overwritten.
@@ -89,10 +89,10 @@ class InitCommand(BaseCommand):
             print(f"⚠️  Rule files already exist in {rules_dir}")
 
         # Deliver the packaged test guides (`mdfs/data/guides`) into
-        # `.mdfs/tests/` — the chat-side methodology for verifying the
+        # `.mdfs/guides/` — the chat-side methodology for verifying the
         # core rules; not rule files, so never part of the rules.
-        guides_dir = self.root / ".mdfs" / "tests"
-        guides = unpack_test_guides(guides_dir)
+        guides_dir = self.root / ".mdfs" / "guides"
+        guides = unpack_guides(guides_dir)
         if guides:
             for path in guides:
                 print(f"✅ Created test guide: {path}")
