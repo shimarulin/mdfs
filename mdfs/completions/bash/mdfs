@@ -30,8 +30,9 @@ _mdfs() {
         init)
             case "$prev" in
                 -d|--dir|$overrides) _filedir; return ;;
+                --preset) return ;;
             esac
-            COMPREPLY=($(compgen -W "-d --dir $overrides" -- "$cur"))
+            COMPREPLY=($(compgen -W "-d --dir --preset $overrides" -- "$cur"))
             ;;
         bundle)
             case "$prev" in

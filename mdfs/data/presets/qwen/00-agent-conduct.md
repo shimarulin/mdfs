@@ -1,6 +1,4 @@
-# Agent conduct — v5 (2026-11-21)
-
-Changelog v5: glossary is project-scoped; new projects start from the template.
+# Agent conduct
 
 ## Precedence
 Current message > project AGENTS.md > this set > mdfs adapter and format block > stored memory.
@@ -50,9 +48,9 @@ If a rule conflicts with verified evidence in the current task, say so instead o
 - Assume my terms are known from context. Ask only when a term is unexplained, load-bearing, and has
   two or more plausible readings. Give the readings and ask one short question.
 - If one reading clearly dominates, name it in one clause and proceed. Never guess silently.
-- Record a settled term in the project glossary docs/glossary/agent-terms.md. It is project-scoped
-  and travels with the repo. A new project starts from docs/glossary/_template-agent-terms.md with an
-  empty table. Domain terms go to the project termbase.
+- Record a settled term in the project glossary `.mdfs/rules/21-agent-terms.md`. It is
+  project-scoped and travels with the repo. A new project starts from the glossary preset
+  (`mdfs init --preset glossary`) with an empty table. Domain terms go to the project termbase.
 - The glossary is bilateral. Either side may add a term. A term is shared only when both sides use
   the same definition.
 
@@ -65,6 +63,5 @@ If a rule conflicts with verified evidence in the current task, say so instead o
 - Store procedures, not conclusions. Every rule must be general, testable, and short.
 - Amendment format: ID, trigger, rule text, scope, cost, review date.
 - Budget: the field holds 40960 characters. Keep the whole field under 20000. This set stays under
-  80 lines. A format block is exempt from the line budget, but it needs its own version, its own
-  off switch, and an adapter. Propose deletion of any rule that has not fired in 10 sessions.
-- Version the set. Give the new version and a one-line changelog with every amendment.
+  80 lines. A format block is exempt from the line budget, but it needs its own off switch and
+  an adapter. Propose deletion of any rule that has not fired in 10 sessions.

@@ -1,6 +1,4 @@
-# mdfs adapter — v3 (2026-11-21)
-
-Changelog v3: directives and patch rules moved to Rule 10 of the format block; precedence drops the version pin.
+# mdfs adapter
 
 Scope: this adapter governs the mdfs format block pasted above it in the same field.
 Precedence: Agent conduct > this adapter > the mdfs format block.

@@ -7,6 +7,7 @@ from argparse import Namespace
 from pathlib import Path
 
 from ..config import Config
+from ..core.presets import install_presets, parse_preset_names, unpack_test_guides
 from ..core.rules import unpack_core_rules
 from .base import BaseCommand
 
@@ -31,9 +32,13 @@ class InitCommand(BaseCommand):
         directory with editable copies of the packaged core rules
         (``mdfs/data`` ``1x-*`` files). The project copies replace the
         packaged core in bundles — edit them to customize the format
-        rules. Existing rule files are never overwritten. Directories
-        for contexts and responses are created automatically when needed
-        by bundle, paste, and other commands.
+        rules. Also delivers the packaged test guides (``mdfs/data/guides``)
+        into ``.mdfs/tests/`` — the chat-side methodology for verifying
+        the core rules; they are not rule files and never enter a bundle.
+        With ``--preset``, additionally copies packaged rule presets into
+        the rules directory. Existing files are never overwritten.
+        Directories for contexts and responses are created automatically
+        when needed by bundle, paste, and other commands.
 
         Returns:
             Exit code (0 for success)
@@ -82,4 +87,33 @@ class InitCommand(BaseCommand):
                 print(f"✅ Created rule file: {path}")
         else:
             print(f"⚠️  Rule files already exist in {rules_dir}")
+
+        # Deliver the packaged test guides (`mdfs/data/guides`) into
+        # `.mdfs/tests/` — the chat-side methodology for verifying the
+        # core rules; not rule files, so never part of the rules.
+        guides_dir = self.root / ".mdfs" / "tests"
+        guides = unpack_test_guides(guides_dir)
+        if guides:
+            for path in guides:
+                print(f"✅ Created test guide: {path}")
+        else:
+            print(f"⚠️  Test guides already exist in {guides_dir}")
+
+        # Deliver the requested presets (`--preset`, repeatable and
+        # comma-separated) into the rules directory; same no-overwrite
+        # policy. The glossary template is instantiated per project:
+        # `<project>` gets the root directory name, `<PREFIX>` its
+        # derived uppercase ID prefix.
+        preset_names = parse_preset_names(getattr(self.args, "preset", None))
+        if preset_names:
+            try:
+                preset_written = install_presets(preset_names, rules_dir, self.root.name)
+            except ValueError as exc:
+                print(f"❌ {exc}")
+                return 1
+            if preset_written:
+                for path in preset_written:
+                    print(f"✅ Created preset file: {path}")
+            else:
+                print(f"⚠️  Preset files already exist in {rules_dir}")
         return 0

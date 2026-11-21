@@ -19,6 +19,7 @@ complete -c mdfs -n '__fish_seen_subcommand_from init' -s d -l dir -r -d 'Projec
 complete -c mdfs -n '__fish_seen_subcommand_from init' -l contexts-dir -r -d 'Override contexts directory'
 complete -c mdfs -n '__fish_seen_subcommand_from init' -l responses-dir -r -d 'Override responses directory'
 complete -c mdfs -n '__fish_seen_subcommand_from init' -l rules-dir -r -d 'Override rules directory'
+complete -c mdfs -n '__fish_seen_subcommand_from init' -l preset -r -d 'Deliver a packaged rule preset into .mdfs/rules'
 
 # bundle
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -s d -l dir -r -d 'Project directory'

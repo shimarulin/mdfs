@@ -250,13 +250,22 @@ in the current project.
 mdfs init                   # initialize in current directory
 mdfs init -d /path/to/proj  # initialize in specific directory
 mdfs init --rules-dir ./my-rules  # customize rules directory (saved to config)
+mdfs init --preset qwen,glossary  # deliver packaged rule presets
 ```
 
 Creates:
 ```
 .mdfsrc.yaml         # Configuration file with default paths
 .mdfs/rules/1x-*.md  # Editable copies of the packaged core rules
+.mdfs/tests/*.md     # Test guides for verifying the core rules in a live chat
 ```
+
+Every run also delivers the packaged test guides (`directive-cases.md`,
+`field-acceptance-test.md`) into `.mdfs/tests/` — a methodology, not rule
+files: they never enter a bundle. With `--preset NAME`
+(repeatable/comma-separated) it additionally copies packaged preset files
+into the rules directory; the glossary preset is instantiated per project
+— see [Presets](#presets).
 
 **Why**: Sets up configuration for MDFS workflow. Safe to run multiple times.
 
@@ -470,85 +479,85 @@ In a rules-only bundle (`mdfs bundle` without files), the document ends
 with a note that the rules apply to the entire conversation, so a single
 paste at session start covers all subsequent messages.
 
-## Examples
+## Presets
 
-The [`examples/`](examples/) directory of the repository holds ready-made rule
-files and chat-test scenarios to copy into your project. They are not part of
-the installed package — grab them from the repo.
+Presets are packaged sets of rule files shipped with mdfs
+(`mdfs/data/presets/`). `mdfs init --preset NAME` copies a preset's
+files into the project rules directory — never overwriting existing
+files. The flag is repeatable and comma-separated:
 
-| Directory | Contents |
-|-----------|----------|
-| `examples/qwen/rules/` | Agent conduct conventions (`0x-*`, before the core) + mdfs adapter (`2x-*`, after it) |
-| `examples/glossary/rules/` | Glossary template (`_template-…`) + a filled-in example (`21-…`) |
-| `examples/tests/` | Manual chat scenarios that verify format compliance after rule changes |
+```bash
+mdfs init --preset qwen --preset glossary
+mdfs init --preset qwen,glossary
+```
 
-### Agent rules (`examples/qwen/rules/`)
+| Preset | Files | Purpose |
+|--------|-------|---------|
+| `qwen` | `00-agent-conduct.md`, `20-mdfs-adapter.md` | Agent conduct conventions (`0x-*`, before the core) + mdfs adapter (`2x-*`, after it) |
+| `glossary` | `21-agent-terms.md` | Bilateral project glossary — teaches the chat agent your vocabulary |
 
-Two rules written for Qwen-model chats that wrap around the packaged mdfs core:
+Delivered preset files land in `.mdfs/rules/` and follow the standard
+range rules: `00-…` is bundled before the packaged core, `20-…`/`21-…`
+after it. The test guides are **not** a preset — see below.
+
+### The qwen preset
+
+Two rules written for Qwen-model chats that wrap around the packaged
+mdfs core:
 
 - **`00-agent-conduct.md`** — agent conduct conventions: tool use (always
   attempt the call, quote exact errors), environment verification,
-  deliverables (file map + delete/replace lists), memory scopes, terminology
-  and amendment protocol. The `0x-*` prefix places it **before** the
-  packaged core.
-- **`20-mdfs-adapter.md`** — a thin adapter between the conduct set and the
-  mdfs format block that extends the agent's output: answer composition
-  (file blocks first), citation placement, fences deeper than six
-  backticks, `"mdfs off"` / `"mdfs on"` switch. The `2x-*` prefix places it
-  **after** the core.
+  deliverables (file map + delete/replace lists), memory scopes,
+  terminology and amendment protocol. The `0x-*` prefix places it
+  **before** the packaged core.
+- **`20-mdfs-adapter.md`** — a thin adapter between the conduct set and
+  the mdfs format block that extends the agent's output: answer
+  composition (file blocks first), citation placement, fences deeper
+  than six backticks, `"mdfs off"` / `"mdfs on"` switch. The `2x-*`
+  prefix places it **after** the core.
 
-**Usage:** copy both files into `.mdfs/rules/` — the default `rules_always`
-globs (`0[0-9]-*`, `2[0-9]-*`) include them in every bundle automatically:
+Edit the delivered copies freely; drop sections you don't need
+(e.g. the memory protocol).
 
-```bash
-cp examples/qwen/rules/00-agent-conduct.md \
-   examples/qwen/rules/20-mdfs-adapter.md \
-   your-project/.mdfs/rules/
-```
+### The glossary preset
 
-Both files carry a version and a changelog line — bump them when you amend.
-Edit the copies freely; drop sections you don't need (e.g. the memory protocol).
+A **bilateral glossary** of working terms, so the chat agent understands
+the vocabulary you use for the project — terms coined, borrowed or
+repurposed in conversation. It ships as a full template that `mdfs init`
+instantiates per project at delivery:
 
-### Glossary (`examples/glossary/rules/`)
+- `<project>` — replaced with the project root directory name (the
+  directory holding `.mdfs`), in the title and the scope;
+- `<PREFIX>` — replaced with an uppercase ID prefix derived from that
+  name: initials of the words when the name has separators
+  (`long-remote-tests` → `LRT`), otherwise the first three letters
+  (`mdfs` → `MDF`).
 
-A **bilateral glossary** of working terms, so the chat agent understands the
-vocabulary you use for the project — terms coined, borrowed or repurposed in
-conversation:
+The result is a regular rule (`21-agent-terms.md`, `2x-*` range)
+included in every bundle — no separate glossary directory. Add terms to
+the table as they are settled; the table schema, rules of use and growth
+control live inside the file.
 
-- **`_template-agent-terms.md`** — the template: table schema (ID, term,
-  one-line definition, RU rendering, origin, status), rules of use, growth
-  control, instantiation checklist.
-- **`21-agent-terms-example.md`** — a filled glossary from a real project
-  (20 terms, including retired and moved rows) — a reference, not a source
-  of terms to copy.
+### Test guides (`mdfs init` delivers them by default)
 
-**Usage:** copy the template into `.mdfs/rules/21-agent-terms.md` and follow
-its "How to instantiate" section: set the project title and the ID prefix,
-delete the template notices and the example row, start with an empty table.
-The underscore prefix keeps the template itself out of bundles; once renamed
-to `21-…` it matches the default `2[0-9]-*` glob and travels with every
-bundle, so the agent always sees the settled terms.
-
-### Chat tests (`examples/tests/`)
-
-Manual acceptance scenarios for **rule development**: when you refine the
-rules, the format block or the adapter, run them in a fresh LLM chat instead
-of trusting a single look at the bundle. Not pytest — the harness is the
-chat itself plus the checklists:
+`directive-cases.md` and `field-acceptance-test.md` are **not a preset**
+and not rule files: they are a guide — a methodology for checking the
+core rules in a live chat when you refine them. `mdfs init` writes them
+into `.mdfs/tests/` on every run (never overwriting), outside the rules
+directory — so they never enter a bundle:
 
 - **`directive-cases.md`** — 17 cases (C01–C17) for format directives:
   patch vs full blocks, answer-wide vs path scope, mentions inside
-  backticks, unknown tags, persistence across messages. Needs a tiny repo
-  with seeded files. A fail on C09/C10 means the format is unsafe to keep
-  enabled.
-- **`field-acceptance-test.md`** — end-to-end test of the whole rules field
-  (conduct + format + adapter) in a fresh chat with no repository attached:
-  turns T0–T6, each with input, expected output and fail signals; T1, T2
-  and T4 are blocking. Includes a run-record table (date, model, versions).
+  backticks, unknown tags, persistence across messages. A fail on
+  C09/C10 means the format is unsafe to keep enabled.
+- **`field-acceptance-test.md`** — end-to-end test of the whole rules
+  field (conduct + format + adapter) in a fresh chat with no repository
+  attached: turns T0–T6, each with input, expected output and fail
+  signals; T1, T2 and T4 are blocking. Includes a run-record table.
 
-**Usage:** start a fresh chat, run the turns/cases in order, paste the input
-*fence content* (not the fence), compare each answer against the Expected
-column, and fill the run record before the next rule change.
+Run the turns/cases in order, paste the input *fence content* (not the
+fence), compare each answer against the Expected column, and fill the
+run record before the next rule change.
 
 ## Project layout with MDFS
 

@@ -48,7 +48,11 @@ mdfs/
 ├── data/                    # Packaged core rules (the `1x-*` range)
 │   ├── 10-mandatory-format-rules-header.md   # mandatory format rules header
 │   ├── 11-file-output-format.md              # file/patch output format rules
-│   └── 12-markdown-links-rules.md            # markdown link rules
+│   ├── 12-markdown-links-rules.md            # markdown link rules
+│   ├── presets/             # Packaged rule presets (`mdfs init --preset`)
+│   │   ├── qwen/            #   agent conduct + mdfs adapter
+│   │   └── glossary/        #   project glossary template (instantiated per project)
+│   └── guides/               # Packaged test guides — delivered by every `mdfs init`
 ├── completions/             # Packaged shell completion scripts (used by setup)
 │   ├── bash/mdfs            # Bash completion script
 │   ├── zsh/_mdfs            # Zsh completion script
@@ -71,6 +75,7 @@ mdfs/
     ├── extractor.py        # File extraction and patching logic
     ├── parser.py           # Markdown marker parsing
     ├── patcher.py          # Patch application logic
+    ├── presets.py          # Preset delivery (`mdfs init --preset`)
     └── gitignore.py        # .gitignore handling
 
 tests/                      # Test suite
@@ -131,16 +136,21 @@ class CommandNameCommand:
 - `--contexts-dir` (optional, global flag): Override contexts directory (saved to `.mdfsrc.yaml`)
 - `--responses-dir` (optional, global flag): Override responses directory (saved to `.mdfsrc.yaml`)
 - `--rules-dir` (optional, global flag): Override rules directory (saved to `.mdfsrc.yaml`)
+- `--preset NAME` (optional, repeatable/comma-separated): Deliver packaged rule presets into the rules directory
 
 **Creates**:
 ```
 .mdfsrc.yaml                      # Project configuration file
 .mdfs/rules/1x-*.md               # Editable copies of the packaged core rules
+.mdfs/tests/*.md                  # Test guides (delivered by every run)
+.mdfs/rules/<preset files>        # With --preset: preset files (see Packaged presets)
 ```
 
 **Notes**:
 - Creates `.mdfsrc.yaml` configuration file
 - Seeds the rules directory with editable copies of the packaged core rules (`mdfs/data` `1x-*` files) — edit them to customize the format rules; the project copies replace the packaged core in bundles
+- Delivers the packaged test guides (`mdfs/data/guides`) into `.mdfs/tests/` with every run — the chat-side methodology for verifying the core rules; not rule files, so never part of the rules and never bundled
+- With `--preset`, copies the preset's files into the rules directory (`mdfs/data/presets/<name>/`), substituting `<project>` (root directory name) and `<PREFIX>` (derived uppercase ID prefix) placeholders — see [Packaged presets](#packaged-presets); unknown preset names fail with exit code `1`
 - Existing rule files are **never overwritten** (safe to re-run)
 - Project rules (`0x-*` / `2x-*`) can be placed into the rules directory
 - Directory override flags (`--contexts-dir`, `--responses-dir`, `--rules-dir`) are persisted back to `.mdfsrc.yaml` while preserving existing comments and structure
@@ -462,6 +472,28 @@ Responsible for:
 
 ---
 
+### `mdfs/core/presets.py` — Preset Delivery
+
+Responsible for:
+- Discovering packaged presets (`mdfs/data/presets/<name>/*.md`)
+- Copying preset files into a project rules directory (never overwrites)
+- Substituting `<project>` (project root directory name) and `<PREFIX>`
+  (derived uppercase ID prefix) placeholders at delivery time
+- Parsing CLI `--preset` values (repeatable/comma-separated)
+- Delivering the packaged test guides (`mdfs/data/guides/*.md`) into
+  `.mdfs/tests/` — plain copies, never into the rules
+
+**Key functions**:
+- `available_presets() -> dict[str, list[str]]` — packaged presets: name -> file names
+- `parse_preset_names(raw_values) -> list[str]` — CLI `--preset` parser
+- `derive_id_prefix(name) -> str` — uppercase ID prefix from a directory name (word initials when the name has separators, e.g. `long-remote-tests` -> `LRT`; first three letters for a single word, e.g. `mdfs` -> `MDF`)
+- `install_presets(names, rules_dir, project_name) -> list[Path]` — copy preset files with placeholder substitution; raises `ValueError` on unknown names
+- `unpack_test_guides(tests_dir) -> list[Path]` — copy the packaged test guides into `.mdfs/tests/` (never overwrites)
+
+**Used by**: `InitCommand` (`--preset` flag and default guide delivery)
+
+---
+
 ## Testing
 
 ### Running Tests
@@ -484,6 +516,7 @@ tests/
 ├── test_init_and_log.py        # init, log commands
 ├── test_bundler.py             # bundling logic
 ├── test_rules.py               # rules loading (.mdfs/rules/) [NEW]
+├── test_presets.py             # preset delivery (mdfs init --preset) [NEW]
 ├── test_extractor.py           # extraction and patching
 ├── test_parser.py              # marker parsing
 ├── test_cli_integration.py      # end-to-end CLI tests
@@ -660,6 +693,7 @@ Before committing changes:
 .mdfs/
 ├── .gitignore              # Prevents contexts/ and responses/ from being tracked
 ├── rules/                  # Project rules (plain .md files; 0x-*/2x-* extend the packaged core, 1x-* replaces it)
+├── tests/                  # Test guides delivered by mdfs init (methodology, not rules; tracked in git)
 ├── contexts/               # Generated context files (gitignored)
 │   └── <timestamp>__<label>.md
 └── responses/              # Generated response files (gitignored)
@@ -685,6 +719,34 @@ Before committing changes:
 **Format**: Markdown with sections on markers, fence depth, patching, etc.
 
 **Note**: `QUICK_REMINDER_TEXT` lives in `mdfs/core/bundler.py` (the only consumer)
+
+### Packaged presets
+
+**Location**: `mdfs/data/presets/<name>/*.md` — real files inside the
+package (shipped via package-data), delivered by
+`mdfs init --preset NAME` into the project rules directory (never
+overwrites; repeatable and comma-separated flag).
+
+**Presets**:
+- `qwen` — `00-agent-conduct.md` (agent conduct conventions, `0x-*`
+  range), `20-mdfs-adapter.md` (mdfs adapter, `2x-*` range)
+- `glossary` — `21-agent-terms.md`: full glossary template, instantiated
+  per project at delivery (`<project>` → root directory name, `<PREFIX>`
+  → derived uppercase ID prefix)
+
+**Test guides** (not a preset): `mdfs/data/guides/directive-cases.md`,
+`field-acceptance-test.md` — the chat-side methodology for verifying the
+core rules in a live chat. Delivered by every `mdfs init` into
+`.mdfs/tests/` (plain copies, never overwritten); not rule files, so
+never part of the rules and never bundled. See `unpack_test_guides()`.
+
+**Placeholders** (substituted in any preset file at delivery):
+- `<project>` — the project root directory name (the directory holding `.mdfs`)
+- `<PREFIX>` — `mdfs/core/presets.py` `derive_id_prefix()`: word initials
+  when the name has separators, else the first three letters; always uppercase
+
+**Used by**: `mdfs/commands/init.py` (InitCommand `--preset`),
+`mdfs/core/presets.py` (`available_presets()`, `install_presets()`)
 
 ### File Formats
 

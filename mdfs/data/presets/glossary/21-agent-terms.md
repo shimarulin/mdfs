@@ -1,18 +1,9 @@
-# Agent Terms — TEMPLATE
+# Agent Terms — <project>
 
-This file is a template. It is not a glossary. Do not add terms to this file.
-
-## Scope
-- The glossary belongs to one project. It travels with the project files from chat to chat.
-- It never goes into the global instruction field. The field holds procedures, not data.
-- A new project starts with this template only. The live glossary appears with the first settled term.
-
-## How to instantiate
-1. Copy this file to .mdfs/rules/21-agent-terms.md inside the project.
-2. Set the title to "# Agent Terms — <project>".
-3. Choose a short ID prefix, for example OPS. Record it below. Never change it later.
-4. Delete this instantiation section, the TEMPLATE notice, and the example row.
-5. Keep every other section. Leave the table empty until a term is settled.
+Scope: this glossary belongs to the <project> project. It travels with the project files from
+chat to chat. It never goes into the global instruction field — the field holds procedures, not
+data. Normative terms of the product or the workflow live in the project termbase; this file
+holds the working conversation terms.
 
 ## What belongs here
 - Working terms that the user and the agent use in conversation and in agent instructions.
@@ -36,7 +27,7 @@ This file is a template. It is not a glossary. Do not add terms to this file.
 - The file wins over the chat. If the file is wrong, correct the file. Do not reinterpret it silently.
 
 ## Table schema
-- ID: PREFIX-NNN. Stable. Never reused and never renumbered.
+- ID: <PREFIX>-NNN. Stable. Never reused and never renumbered.
 - Term: the exact spelling used in conversation.
 - Definition: one line. No examples inside the cell.
 - RU: the Russian rendering used in discussion.
@@ -46,23 +37,18 @@ This file is a template. It is not a glossary. Do not add terms to this file.
 
 ## Terms
 
-ID prefix for this project: PREFIX
+ID prefix for this project: <PREFIX> (derived from the project directory name at delivery)
 
 | ID | Term | Definition | RU | Origin | Status |
 |---|---|---|---|---|---|
 
-<!-- Example row. Delete it on instantiation.
-| OPS-001 | probe | A minimal call that tests one environment claim before an assertion. | проба | agent | shared |
+<!-- Example rows. Delete them when the first real terms land.
+| <PREFIX>-001 | probe | A minimal call that tests one environment claim before an assertion. | проба | agent | shared |
+| <PREFIX>-002 | annex | Retired 2026-11-22. It meant format block and caused a misunderstanding. Use <PREFIX>-001. | — | agent | retired |
+| <PREFIX>-003 | canonical source | Row moved to termbase.md as TERM-0006. The term stays active there. | канонический источник | agent | moved |
 -->
 
 ## Growth control
 - Review the table when it passes 40 rows. Retire or merge rows that no longer earn their place.
 - Propose retirement of any term that has not appeared in 10 sessions.
 - Keep every definition to one line. A definition that needs a paragraph is a document, not a term.
-
-## Instantiation checklist
-1. The title carries the project name.
-2. The ID prefix is set and recorded.
-3. The TEMPLATE notice, the instantiation section, and the example row are removed.
-4. The table is empty, or every row has a confirmed definition and a status.
-5. No row duplicates a term that the project termbase already holds.
