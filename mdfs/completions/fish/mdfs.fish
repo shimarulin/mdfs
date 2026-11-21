@@ -27,7 +27,7 @@ complete -c mdfs -n '__fish_seen_subcommand_from bundle' -s o -l output -r -d 'C
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -s q -l query -r -d 'User question to append to the bundle'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l clip -d 'Also copy the bundle to clipboard'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l rules -r -d 'Additional rules to include, by filename globs'
-complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l no-preamble -d 'Disable preamble and table of contents'
+complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l no-preamble -d 'No rules text or TOC, only files'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l no-gitignore -d 'Include files that are in .gitignore'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l contexts-dir -r -d 'Override contexts directory'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l responses-dir -r -d 'Override responses directory'

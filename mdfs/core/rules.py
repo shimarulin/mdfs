@@ -1,56 +1,99 @@
-"""MDFS rules loading — .mdfs/rules/ directory, selected by filename globs.
+"""MDFS rules loading — packaged core + project rules arranged by range.
 
-Rules are plain Markdown files in .mdfs/rules/. There is no frontmatter:
-selection is fully controlled by filename globs, and order is the
-filename order — use numeric prefixes (`00-system.md`, `10-style.md`)
-to pin the sequence.
+A bundle always carries the packaged core rules (`mdfs/data` files in
+the `1x-*` range: the mandatory format rules header, the file output
+format rules, the markdown link rules). Project rules from
+`.mdfs/rules/` are plain Markdown files (no frontmatter), selected by
+filename globs and arranged around the core by their numeric range:
+
+- `0x-*` files go **before** the core;
+- `1x-*` files **replace** the packaged core entirely;
+- `2x-*` files (and anything else selected) go **after** the core.
 
 Two glob sources are combined (union):
-- config `rules_always` (default: `00-*` — only the file output format
-  rule) — included in every bundle;
+- config `rules_always` (default: the three reserved ranges `0x`, `1x`,
+  `2x`) — included in every bundle;
 - CLI `bundle --rules` (repeatable/comma-separated, `*` = everything) —
   extra rules for a single bundle.
-
-The file output format rule (`00-file-output-format.md`) ships with the
-package: `mdfs init` writes it into the project, and if it is absent
-from the rules directory, the built-in copy is used in the bundle.
 """
 
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
-# The built-in file output format rule: written into a project by
-# `mdfs init`, used as a fallback when absent from the rules directory.
-DEFAULT_RULE_NAME = "00-file-output-format.md"
-
-# Packaged copy of the rule — the single source of truth (a real file
-# inside the package, shipped via package-data; no duplicate constant).
+# Packaged core rules — real files inside the package (shipped via
+# package-data), the single source of truth for the default rule set.
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
-# Default config selection (`rules_always`): only the file output
-# format rule — i.e. everything with the reserved `00-` prefix.
-DEFAULT_RULE_GLOB = "00-*"
+# The packaged core: every `mdfs/data` file in the `1x-*` range.
+CORE_RULE_GLOB = "1[0-9]-*"
 
-# Name of the built-in rule inside the bundle when the file is absent
-# from the rules directory (no .md suffix — it is not a file on disk).
-BUILTIN_RULE_NAME = "default-file-output-format"
+# Default config selection (`rules_always`): the three reserved ranges.
+# Project `0x-*` rules precede the core, `2x-*` rules follow it, and
+# project `1x-*` rules replace the core.
+DEFAULT_RULE_GLOBS = ["0[0-9]-*", "1[0-9]-*", "2[0-9]-*"]
 
 
 @dataclass
 class Rule:
     """A single rule file loaded from the rules directory."""
 
-    name: str  # file name (or the built-in rule name)
+    name: str  # file name
     body: str  # Markdown content
 
 
-def built_in_rule() -> Rule:
-    """The packaged file output format rule (fallback / `mdfs init` template)."""
-    body = (DATA_DIR / DEFAULT_RULE_NAME).read_text(encoding="utf-8")
-    return Rule(name=BUILTIN_RULE_NAME, body=body.rstrip())
+def _rule_range(name: str) -> int | None:
+    """Numeric range of a rule file name: 0 (`0x-`), 1, 2; None otherwise.
+
+    The range is the first character of the file name when it is one of
+    `0`, `1`, `2` (e.g. `10-style.md` -> 1). Names outside these ranges
+    have no fixed position around the core.
+    """
+    first = name[:1]
+    return int(first) if first in ("0", "1", "2") else None
+
+
+def built_in_rules() -> list[Rule]:
+    """The packaged core rules (`mdfs/data` files in the `1x-*` range)."""
+    rules: list[Rule] = []
+    for path in sorted(DATA_DIR.glob("*.md")):
+        if not path.is_file() or not fnmatch(path.name, CORE_RULE_GLOB):
+            continue
+        body = path.read_text(encoding="utf-8")
+        if body.strip():
+            rules.append(Rule(name=path.name, body=body.strip()))
+    return rules
+
+
+def unpack_core_rules(rules_dir: str | Path) -> list[Path]:
+    """Copy the packaged core rules into a rules directory.
+
+    `mdfs init` seeds the project with editable copies of the `mdfs/data`
+    `1x-*` files; the project copies then replace the packaged core in
+    bundles (identical content until the user edits them). Existing
+    files are left untouched — never overwrite user edits.
+
+    Args:
+        rules_dir: Target rules directory (created when missing)
+
+    Returns:
+        Paths of the files written (empty when everything already exists)
+    """
+    dst = Path(rules_dir)
+    dst.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for path in sorted(DATA_DIR.glob("*.md")):
+        if not path.is_file() or not fnmatch(path.name, CORE_RULE_GLOB):
+            continue
+        target = dst / path.name
+        if target.exists():
+            continue
+        shutil.copyfile(path, target)
+        written.append(target)
+    return written
 
 
 def load_rules(rules_path: str | Path, patterns: list[str]) -> list[Rule]:
@@ -65,7 +108,7 @@ def load_rules(rules_path: str | Path, patterns: list[str]) -> list[Rule]:
         patterns: Filename glob patterns (empty list selects nothing)
 
     Returns:
-        List of Rule objects in bundle order
+        List of Rule objects in filename order
     """
     rdir = Path(rules_path)
     if not rdir.is_dir() or not patterns:
@@ -122,20 +165,23 @@ def render_rules(rules: list[Rule]) -> str:
 def resolve_rules(rules_path: str | Path, patterns: list[str]) -> str:
     """Resolve the rules text for a bundle.
 
-    Loads the rules selected by `patterns` from the rules directory and
-    guarantees the file output format rule is present: when
-    `00-file-output-format.md` is absent from the directory, the built-in
-    packaged copy is prepended (first position, like the reserved `00-`
-    prefix).
+    Loads the project rules selected by `patterns` and arranges them
+    around the packaged core (`mdfs/data` `1x-*` files):
+
+    1. project `0x-*` rules — before the core;
+    2. the core — packaged `1x-*` files, replaced in full when the
+       project contributes any `1x-*` rule;
+    3. project `2x-*` rules and any other selected rule — after the core.
 
     Args:
         rules_path: Rules directory (typically `Config.get_rules_dir()`)
         patterns: Combined glob patterns (config `rules_always` + CLI)
 
     Returns:
-        Rendered rules text (empty string if nothing is selected)
+        Rendered rules text (the packaged core at minimum)
     """
-    rules = load_rules(rules_path, patterns)
-    if not Path(rules_path, DEFAULT_RULE_NAME).is_file():
-        rules.insert(0, built_in_rule())
-    return render_rules(rules)
+    project = load_rules(rules_path, patterns)
+    head = [r for r in project if _rule_range(r.name) == 0]
+    core = [r for r in project if _rule_range(r.name) == 1] or built_in_rules()
+    tail = [r for r in project if _rule_range(r.name) in (2, None)]
+    return render_rules(head + core + tail)

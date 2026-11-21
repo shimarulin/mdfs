@@ -183,9 +183,12 @@ responses_dir: ".mdfs/responses"
 rules_dir: ".mdfs/rules"
 
 # Rules included in every bundle (filename globs).
-# Default: only the file output format rule. Use ["*"] for all rules.
+# Default: the three reserved ranges — project 0x-* rules go before the
+# packaged core, 2x-* rules after it; project 1x-* rules replace the core.
 rules_always:
-  - "00-*"
+  - "0[0-9]-*"
+  - "1[0-9]-*"
+  - "2[0-9]-*"
 ```
 
 ### Using Configuration
@@ -200,25 +203,30 @@ rules_always:
 
 ### Rules (`.mdfs/rules/`)
 
-MDFS includes project rules in every bundle. Rules are plain Markdown
-files in `.mdfs/rules/` — no frontmatter, no metadata: the entire file
-is the rule body.
+Every bundle carries the **packaged core rules** — files shipped with
+mdfs in the `1x-*` range: `10-mandatory-format-rules-header.md` (the
+mandatory format rules header), `11-file-output-format.md` (file/patch
+output format rules) and `12-markdown-links-rules.md` (markdown link
+rules). Project rules are plain Markdown files in `.mdfs/rules/` — no
+frontmatter, no metadata: the entire file is the rule body.
 
-**Selection** is by filename globs, **ordering** by the filesystem:
+**Arrangement** — project rules are placed around the core by the
+numeric range of their file name:
 
-1. Files are loaded in **filename order** — use numeric prefixes
-   (`00-system.md`, `10-style.md`, `20-domain.md`) to pin the sequence
-2. Which rules are included is controlled by filename globs:
-   - config `rules_always` — rules included in **every** bundle
-     (default: `00-*`, i.e. only the file output format rule)
-   - `bundle --rules GLOB` — additional rules for a single bundle;
-     repeatable and comma-separated (`--rules '1*,2*'`), `*` = all
-3. The two glob sets are combined (union)
+1. `0x-*` files go **before** the core (project conventions, style, etc.)
+2. `1x-*` files **replace** the packaged core entirely (custom format rules)
+3. `2x-*` files — and anything else selected — go **after** the core
+   (domain rules, memory notes, etc.)
 
-The file output format rule (`00-file-output-format.md`) is special:
-`mdfs init` writes it into the project, and if it is absent from the
-rules directory, the built-in copy shipped with the package is used
-automatically.
+Within each group, files are loaded in **filename order** — use numeric
+prefixes (`00-system.md`, `20-domain.md`) to pin the sequence.
+
+**Selection** is by filename globs, combined from two sources (union):
+
+- config `rules_always` — rules included in **every** bundle
+  (default: `0[0-9]-*`, `1[0-9]-*`, `2[0-9]-*` — the three reserved ranges)
+- `bundle --rules GLOB` — additional rules for a single bundle;
+  repeatable and comma-separated (`--rules '3*,4*'`), `*` = all
 
 **Notes:**
 - Non-markdown files and empty files are skipped
@@ -235,7 +243,8 @@ automatically.
 
 ### `mdfs init`
 
-Create `.mdfsrc.yaml` configuration file in the current project.
+Create `.mdfsrc.yaml` configuration file and seed the rules directory
+in the current project.
 
 ```bash
 mdfs init                   # initialize in current directory
@@ -245,8 +254,8 @@ mdfs init --rules-dir ./my-rules  # customize rules directory (saved to config)
 
 Creates:
 ```
-.mdfsrc.yaml                          # Configuration file with default paths
-.mdfs/rules/00-file-output-format.md  # File output format rule (editable copy)
+.mdfsrc.yaml         # Configuration file with default paths
+.mdfs/rules/1x-*.md  # Editable copies of the packaged core rules
 ```
 
 **Why**: Sets up configuration for MDFS workflow. Safe to run multiple times.
@@ -256,9 +265,12 @@ Creates:
 - Alternatively, you can create them manually: `mkdir -p .mdfs/{contexts,responses,rules}`
 - Add to `.gitignore`: `echo ".mdfs/contexts\n.mdfs/responses" >> .gitignore`
 
-> **Note**: `00-file-output-format.md` is the built-in format rule as an
-> editable file — tune it to your project. If you delete it, the built-in
-> packaged copy is used instead.
+> **Note**: `mdfs init` copies the packaged core rules (`mdfs/data`
+> `1x-*` files) into `.mdfs/rules/` as editable files — tune them to
+> your project; the copies replace the packaged core in bundles.
+> Re-running `mdfs init` never overwrites your edits. Project rules
+> that extend the core use the `0x-*` (before the core) and `2x-*`
+> (after it) ranges.
 >
 > Directory override flags (`--contexts-dir`, `--responses-dir`, `--rules-dir`)
 > are persisted back to `.mdfsrc.yaml` while preserving existing comments.
@@ -287,7 +299,7 @@ mdfs bundle src/*.py --no-gitignore    # include .gitignore'd files
 | `-q, --query` | User question to append to the bundle |
 | `--clip` | Also copy the bundle to clipboard |
 | `--rules GLOB` | Extra rules to include, by filename globs (repeatable/comma-separated, `*` = all). On top of config `rules_always` |
-| `--no-preamble` | Disable preamble and table of contents |
+| `--no-preamble` | No rules text or TOC — only the file sections (and the question) |
 | `--no-gitignore` | Include files that are in `.gitignore` |
 
 **Usage notes:**
@@ -436,15 +448,20 @@ LLMs are bad at counting lines. MDFS handles this:
 This means LLM-generated patches work even when `@@` numbers are wrong,
 as long as the context lines are correct.
 
-## System prompt
+## Format rules
 
-The system prompt teaches the LLM to output files in MDFS format.
-The bundler automatically prepends it to every context file.
+The format rules teach the LLM to output files in MDFS format. They
+ship with the package (`mdfs/data` `1x-*` files) and the bundler
+includes them in every context automatically — no setup needed:
 
-The format rules live in `.mdfs/rules/00-file-output-format.md`
-(created by `mdfs init`; packaged fallback when absent) — edit that file
-to tune them. You can also add project rules by placing files in
-`.mdfs/rules/` (see [Rules](#rules-mdfsrules)).
+- `10-mandatory-format-rules-header.md` — the mandatory format rules header
+- `11-file-output-format.md` — file/patch output format rules
+- `12-markdown-links-rules.md` — markdown link rules
+
+To tune them for your project, place your own `1x-*` files into
+`.mdfs/rules/` — they replace the packaged core. To extend the core,
+use `0x-*` files (included before it) and `2x-*` files (included after
+it); see [Rules](#rules-mdfsrules).
 
 To preview the ready-to-paste session-start document, run `mdfs bundle`
 without file arguments (add `--clip` to also copy it to the clipboard).
@@ -458,8 +475,9 @@ paste at session start covers all subsequent messages.
 ```
 your-project/
 ├── .mdfs/
-│   ├── rules/
-│   │   └── 00-file-output-format.md  ← LLM instructions (in git)
+│   ├── rules/                   ← project rules: 0x-* before the packaged
+│   │                              core, 2x-* after it; a 1x-* file replaces
+│   │                              the core (in git)
 │   ├── contexts/                ← generated, gitignored
 │   └── responses/               ← generated, gitignored
 ├── PROJECT.md                   ← project manifest (always in LLM slot 1)

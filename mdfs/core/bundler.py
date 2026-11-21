@@ -21,28 +21,6 @@ RULES_ONLY_FOOTER = (
 RULES_START_MARKER = "<!-- mdfs:rules:start -->"
 RULES_END_MARKER = "<!-- mdfs:rules:end -->"
 
-PREAMBLE_TEXT = r"""# 🔴 **MANDATORY FORMAT RULES (read before files)** 🔴
-
----
-
-**I need you to follow a specific format for all project files and patches described below.**
-
-Read the rules carefully. After reading, **do not output these rules** – simply process the document that follows.  
-If you fully understand and can apply the rules, proceed directly to the document content.  
-If anything is unclear, respond with `"I need clarification on: <specific rule>"` and wait for clarification.
-
-**Rules summary (full details are in the attached system prompt equivalent below):**
-
-- Every project file block: `### path` → `<!-- file: "path" -->` → code fence.
-- Every patch block: `### path` → `<!-- patch: "path" -->` → `diff` fence with `@@ -0,0 +0,0 @@` (exact context lines required).
-- Code examples (not real files) have **no marker**.
-- Fence depth: when uncertain, use **5 or 6 backticks** (add 2 extra).
-- Heading level: default `###`.
-- Paths in markers **must be in double quotes**.
-
-**The full rule set is embedded below in the rules block delimited by `mdfs:rules` start/end HTML-comment markers. Read it once, then ignore it in your output.**
-"""
-
 QUICK_REMINDER_TEXT = r"""---
 📋 **QUICK REMINDER (before file)**
 
@@ -207,7 +185,10 @@ def bundle(
             a rules-only document is produced (no TOC, no file sections) —
             useful at session start, before any files are sent to the chat
         heading_level: Markdown heading level (default: 3)
-        include_preamble: Whether to include mandatory format rules preamble
+        include_preamble: Whether to include the preamble wrapper: the
+            rules block, the transition line, the table of contents and
+            per-file reminders. With False only the file sections and the
+            question are emitted — no rules text at all
         respect_gitignore: Whether to respect .gitignore (default: True)
         interactive: Whether to ask for confirmation on ignored files
         rules: Rendered rules text (from .mdfs/rules/ or the built-in
@@ -233,13 +214,10 @@ def bundle(
 
     # Rules-only mode: no files requested — bundle just the rules
     # (same rules block as a full bundle, without TOC and file sections).
-    # The rules block is the payload here: --no-preamble strips the
-    # preamble wrapper, not the rules themselves.
+    # --no-preamble strips everything but the user's own content: no
+    # rules text at all (the mandatory header is a packaged rule now).
     if not expanded_paths:
-        if include_preamble:
-            parts.append(PREAMBLE_TEXT.rstrip())
-            parts.append("")
-        if rules and rules.strip():
+        if include_preamble and rules and rules.strip():
             parts.append(RULES_START_MARKER)
             parts.append("")
             parts.append(rules.rstrip())
@@ -254,8 +232,6 @@ def bundle(
 
     # Add preamble if requested
     if include_preamble:
-        parts.append(PREAMBLE_TEXT.rstrip())
-        parts.append("")
         if rules and rules.strip():
             parts.append(RULES_START_MARKER)
             parts.append("")

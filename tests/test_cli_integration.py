@@ -80,7 +80,7 @@ class TestBundleCommand(unittest.TestCase):
         self.assertNotIn("__", contexts[0].name)
 
     def test_bundle_rules_only(self):
-        """Bundle without files: default glob 00-* + built-in fallback."""
+        """Bundle without files: reserved ranges + packaged core."""
         rules = self.project_root / ".mdfs" / "rules"
         (rules / "00-style.md").write_text(
             "Always answer briefly.\n", encoding="utf-8")
@@ -106,16 +106,21 @@ class TestBundleCommand(unittest.TestCase):
         content = contexts[0].read_text(encoding="utf-8")
         self.assertIn("<!-- mdfs:rules:start -->", content)
         self.assertIn("Always answer briefly.", content)
-        # default rules_always = ["00-*"]: non-matching rules excluded
-        self.assertNotIn("Optional rule", content)
-        # 00-file-output-format.md absent from the dir -> built-in fallback
-        self.assertIn("File Output Format", content)
-        self.assertIn('name="default-file-output-format"', content)
+        # default rules_always covers 0x/1x/2x: 20-extra is included too
+        self.assertIn("Optional rule", content)
+        # No project 1x-* rules -> packaged core is included
+        self.assertIn("File Output Rules", content)
+        self.assertIn('name="11-file-output-format.md"', content)
+        # 0x before the core, 2x after it
+        self.assertLess(content.find("Always answer briefly."),
+                        content.find("File Output Rules"))
+        self.assertGreater(content.find("Optional rule"),
+                           content.find("File Output Rules"))
         # No file sections in rules-only mode
-        self.assertNotIn("def main():", content)
+        self.assertNotIn('<!-- file: "src/main.py" -->', content)
 
     def test_bundle_rules_only_no_preamble(self):
-        """--no-preamble drops the preamble wrapper, keeps the rules block."""
+        """--no-preamble never outputs the rules files' text."""
         rules = self.project_root / ".mdfs" / "rules"
         (rules / "00-style.md").write_text(
             "Always answer briefly.\n", encoding="utf-8")
@@ -137,12 +142,11 @@ class TestBundleCommand(unittest.TestCase):
         contexts = list((self.project_root / ".mdfs" / "contexts").glob("*.md"))
         self.assertEqual(len(contexts), 1)
         content = contexts[0].read_text(encoding="utf-8")
-        # The rules block is the payload of a rules-only bundle
-        self.assertIn("<!-- mdfs:rules:start -->", content)
-        self.assertIn("Always answer briefly.", content)
-        self.assertIn("apply to the entire conversation", content)
-        # ...while the preamble wrapper is disabled
+        # No rules block and no rules text — not even the packaged core
+        self.assertNotIn("<!-- mdfs:rules:start -->", content)
+        self.assertNotIn("Always answer briefly.", content)
         self.assertNotIn("MANDATORY FORMAT RULES", content)
+        self.assertNotIn("File Output Rules", content)
 
     def test_bundle_rules_only_with_star_glob(self):
         """--rules '*' includes every rule (replaces the old --all)."""
@@ -173,8 +177,9 @@ class TestBundleCommand(unittest.TestCase):
     def test_bundle_rules_with_multiple_globs(self):
         """--rules accepts several globs; selection is their union."""
         rules = self.project_root / ".mdfs" / "rules"
-        (rules / "10-style.md").write_text("Style rule\n", encoding="utf-8")
-        (rules / "20-domain.md").write_text("Domain rule\n", encoding="utf-8")
+        (rules / "30-alpha.md").write_text("Alpha rule\n", encoding="utf-8")
+        (rules / "40-beta.md").write_text("Beta rule\n", encoding="utf-8")
+        (rules / "50-gamma.md").write_text("Gamma rule\n", encoding="utf-8")
 
         args = argparse.Namespace(
             dir=str(self.project_root),
@@ -183,7 +188,7 @@ class TestBundleCommand(unittest.TestCase):
             output=None,
             no_preamble=False,
             no_gitignore=False,
-            rules=["00-*", "1*"],
+            rules=["3*", "4*"],
             query=None,
             clip=False,
         )
@@ -192,11 +197,14 @@ class TestBundleCommand(unittest.TestCase):
 
         contexts = list((self.project_root / ".mdfs" / "contexts").glob("*.md"))
         content = contexts[0].read_text(encoding="utf-8")
-        self.assertIn("Style rule", content)
-        self.assertNotIn("Domain rule", content)
+        self.assertIn("Alpha rule", content)
+        self.assertIn("Beta rule", content)
+        self.assertNotIn("Gamma rule", content)
+        # No project 1x-* rules -> packaged core still included
+        self.assertIn("File Output Rules", content)
 
-    def test_bundle_project_format_rule_replaces_builtin(self):
-        """When 00-file-output-format.md exists, no built-in fallback."""
+    def test_bundle_project_0x_before_packaged_core(self):
+        """Project 0x-* rules precede the core; core is still included."""
         rules = self.project_root / ".mdfs" / "rules"
         (rules / "00-file-output-format.md").write_text(
             "# Project format rule\n", encoding="utf-8")
@@ -218,7 +226,9 @@ class TestBundleCommand(unittest.TestCase):
         contexts = list((self.project_root / ".mdfs" / "contexts").glob("*.md"))
         content = contexts[0].read_text(encoding="utf-8")
         self.assertIn("# Project format rule", content)
-        self.assertNotIn("default-file-output-format", content)
+        self.assertIn("File Output Rules", content)
+        self.assertLess(content.find("# Project format rule"),
+                        content.find("File Output Rules"))
 
     def test_bundle_with_query(self):
         """--query appends the Question section to the bundle."""

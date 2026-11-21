@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from .core.rules import DEFAULT_RULE_GLOB
+from .core.rules import DEFAULT_RULE_GLOBS
 
 try:
     import yaml
@@ -158,10 +158,11 @@ class Config:
         """Get the glob patterns of rules included in every bundle.
 
         Returns:
-            List of filename glob patterns. Default: ``["00-*"]`` — only
-            the file output format rule (see mdfs/core/rules.py)
+            List of filename glob patterns. Default:
+            ``["0[0-9]-*", "1[0-9]-*", "2[0-9]-*"]`` — the three reserved
+            ranges (see mdfs/core/rules.py)
         """
-        value = self.config_data.get("rules_always", [DEFAULT_RULE_GLOB])
+        value = self.config_data.get("rules_always", list(DEFAULT_RULE_GLOBS))
         if isinstance(value, str):
             return [value]
         if isinstance(value, list):
@@ -224,10 +225,13 @@ responses_dir: ".mdfs/responses"
 # Directory with rule files (*.md)
 rules_dir: ".mdfs/rules"
 
-# Rules included in every bundle (filename globs, e.g. "00-*", "1*").
-# Default: only the file output format rule. Use ["*"] for all rules.
+# Rules included in every bundle (filename globs).
+# Default: the three reserved ranges — project 0x-* rules go before the
+# packaged core, 2x-* rules after it; project 1x-* rules replace the core.
 rules_always:
-  - "00-*"
+  - "0[0-9]-*"
+  - "1[0-9]-*"
+  - "2[0-9]-*"
 """
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")

@@ -45,8 +45,10 @@ mdfs/
 ├── __main__.py              # CLI entry point, argument parser
 ├── __init__.py              # Package initialization
 ├── config.py                # Configuration management (NEW)
-├── data/                    # Packaged rule file 00-file-output-format.md
-│   └── 00-file-output-format.md   # single source of the built-in rule
+├── data/                    # Packaged core rules (the `1x-*` range)
+│   ├── 10-mandatory-format-rules-header.md   # mandatory format rules header
+│   ├── 11-file-output-format.md              # file/patch output format rules
+│   └── 12-markdown-links-rules.md            # markdown link rules
 ├── completions/             # Packaged shell completion scripts (used by setup)
 │   ├── bash/mdfs            # Bash completion script
 │   ├── zsh/_mdfs            # Zsh completion script
@@ -122,7 +124,7 @@ class CommandNameCommand:
 
 **Class**: `InitCommand` (`mdfs/commands/init.py`)
 
-**Purpose**: Create `.mdfsrc.yaml` configuration file
+**Purpose**: Create `.mdfsrc.yaml` configuration file and the rules directory
 
 **Parameters**:
 - `-d, --dir` (optional, global flag): Project directory (default: current) — accepted before and after the subcommand (`mdfs -d X init` and `mdfs init -d X`)
@@ -132,12 +134,15 @@ class CommandNameCommand:
 
 **Creates**:
 ```
-.mdfsrc.yaml        # Project configuration file
+.mdfsrc.yaml                      # Project configuration file
+.mdfs/rules/1x-*.md               # Editable copies of the packaged core rules
 ```
 
 **Notes**:
 - Creates `.mdfsrc.yaml` configuration file
-- Writes the file output format rule (`00-file-output-format.md`) into the rules directory (skipped if it already exists)
+- Seeds the rules directory with editable copies of the packaged core rules (`mdfs/data` `1x-*` files) — edit them to customize the format rules; the project copies replace the packaged core in bundles
+- Existing rule files are **never overwritten** (safe to re-run)
+- Project rules (`0x-*` / `2x-*`) can be placed into the rules directory
 - Directory override flags (`--contexts-dir`, `--responses-dir`, `--rules-dir`) are persisted back to `.mdfsrc.yaml` while preserving existing comments and structure
 - Other directories are created automatically by `bundle`, `paste`, and other commands as needed
 - Users can customize directory paths in `.mdfsrc.yaml` before using other commands
@@ -158,15 +163,15 @@ class CommandNameCommand:
 - `-q, --query` (optional): User question appended to the bundle
 - `--clip` (flag): Also copy the bundle to clipboard
 - `--rules GLOB` (repeatable/comma-separated): Extra rules to include, by filename globs (`*` = all; on top of config `rules_always`)
-- `--no-preamble` (flag): Disable preamble and table of contents
+- `--no-preamble` (flag): Emit no rules text at all — only the file sections and the question (no rules block, no TOC, no per-file reminders)
 - `--no-gitignore` (flag): Include .gitignore'd files
 
 **Output**: `.mdfs/contexts/<timestamp>__<label>.md`
 
 **Process**:
-1. Loads rules from `.mdfs/rules/` (filename order — numeric prefixes pin the sequence) selected by globs: config `rules_always` (default `00-*`) + `--rules` globs; guarantees the file output format rule (packaged fallback when absent)
-2. With files: prepends PREAMBLE_TEXT + rules inside the `<!-- mdfs:rules:start -->` / `<!-- mdfs:rules:end -->` block (each rule framed by `mdfs:rule` start/end markers), adds table of contents, marks each file with `<!-- file: path -->` markers
-3. Without files: produces a rules-only document (rules block + persistence footer, no TOC, no file sections)
+1. Resolves rules: the packaged core (`mdfs/data` `1x-*` files) plus project rules from `.mdfs/rules/` (filename order) selected by globs — config `rules_always` (default `0[0-9]-*`, `1[0-9]-*`, `2[0-9]-*`) + `--rules` globs; project `0x-*` rules go before the core, `2x-*` (and anything else selected) after it, project `1x-*` rules replace the core
+2. With files: inserts the rules inside the `<!-- mdfs:rules:start -->` / `<!-- mdfs:rules:end -->` block (each rule framed by `mdfs:rule` start/end markers) at the top of the document, adds a transition line and table of contents, marks each file with `<!-- file: path -->` markers
+3. Without files: produces a rules-only document (rules block + persistence footer, no TOC, no file sections); with `--no-preamble` neither the rules block nor the footer is emitted
 4. With `-q/--query`: appends a `<!-- question -->` / `## Question` section at the end (not a parseable marker)
 5. With `--clip`: copies the document to the system clipboard
 6. Saves to contexts directory with timestamp
@@ -255,9 +260,11 @@ MDFS supports configuration via `.mdfsrc.yaml` file, allowing users to:
 - Customize `contexts_dir` and `responses_dir` paths
 - Work with non-standard project structures
 
-System prompt rules always come from the built-in `.mdfs/rules/` directory
-(see [Rules Directory](#rules-directory-mdfsrules)) — they are not
-configurable via `.mdfsrc.yaml`.
+Bundled rules come from the packaged core (`mdfs/data` `1x-*` files)
+plus the project's `.mdfs/rules/` directory
+(see [Rules Directory](#rules-directory-mdfsrules)). The directory paths
+and the selected globs (`rules_always`) are configurable via
+`.mdfsrc.yaml`.
 
 The configuration file is searched starting from the current working directory upward to the filesystem root.
 
@@ -273,39 +280,52 @@ responses_dir: ".mdfs/responses"
 # Directory with rule files (default: .mdfs/rules)
 rules_dir: ".mdfs/rules"
 
-# Rules included in every bundle (filename globs)
+# Rules included in every bundle (filename globs).
+# Default: the three reserved ranges — project 0x-* rules go before the
+# packaged core, 2x-* rules after it; project 1x-* rules replace the core.
 rules_always:
-  - "00-*"
+  - "0[0-9]-*"
+  - "1[0-9]-*"
+  - "2[0-9]-*"
 ```
 
 ### Rules Directory (`.mdfs/rules/`)
 
 **Location**: `mdfs/core/rules.py`
 
-Rules are plain Markdown files loaded from `.mdfs/rules/` into every
-bundle. There is **no frontmatter**: the entire file is the rule body.
+Rules are plain Markdown files loaded from `.mdfs/rules/` and arranged
+around the **packaged core** — the `mdfs/data` files in the `1x-*` range,
+included in every bundle:
+- `10-mandatory-format-rules-header.md` — mandatory format rules header
+- `11-file-output-format.md` — file/patch output format rules
+- `12-markdown-links-rules.md` — markdown link rules
+
+There is **no frontmatter**: the entire file is the rule body.
 
 **Selection**: filename globs, combined from two sources (union):
-- config `rules_always` (default `00-*` — only the file output format rule)
+- config `rules_always` (default `0[0-9]-*`, `1[0-9]-*`, `2[0-9]-*` —
+  the three reserved ranges)
 - CLI `bundle --rules` (repeatable/comma-separated, `*` = all)
 
-**Ordering**: purely by file name — use numeric prefixes (`00-system.md`,
-`10-style.md`) to pin the sequence. No token budget, truncation or
-dropping — every included file is written to the bundle in full.
+**Arrangement** (by the numeric range of the file name):
+- project `0x-*` files go **before** the core;
+- project `1x-*` files **replace** the packaged core entirely;
+- project `2x-*` files (and anything else selected) go **after** the core.
 
-The file output format rule (`00-file-output-format.md`) ships with the
-package: `mdfs init` writes it into the project; when absent from the
-rules directory the built-in packaged copy is used (prepended first).
+**Ordering**: within each group — filename order (numeric prefixes pin
+the sequence). No token budget, truncation or dropping — every included
+file is written to the bundle in full.
 
 **Key functions**:
-- `built_in_rule() -> Rule` — packaged copy of `00-file-output-format.md`
+- `built_in_rules() -> list[Rule]` — packaged core (`mdfs/data` `1x-*` files)
+- `unpack_core_rules(rules_dir) -> list[Path]` — copy the core into a rules directory (never overwrites; used by `mdfs init`)
 - `load_rules(rules_path, patterns) -> list[Rule]` — load rules selected by filename globs
 - `render_rule(rule) -> str` — one rule framed by `mdfs:rule` start/end markers
 - `render_rules(rules) -> str` — rule blocks joined with blank lines
-- `resolve_rules(rules_path, patterns) -> str` — load + guarantee the built-in format rule
+- `resolve_rules(rules_path, patterns) -> str` — load project rules + arrange around the packaged core
 - `parse_rule_globs(raw_values) -> list[str]` — CLI `--rules` parser (bundle.py)
 
-**Used by**: `BundleCommand` (passes `resolve_rules()` output to `bundle()`), `InitCommand` (writes the rule file)
+**Used by**: `BundleCommand` (passes `resolve_rules()` output to `bundle()`); `InitCommand` seeds the rules directory with editable copies of the core (`unpack_core_rules()`)
 
 ### Usage
 
@@ -323,7 +343,7 @@ rules directory the built-in packaged copy is used (prepended first).
 - `get_contexts_dir(base_dir)` — Get contexts directory path
 - `get_responses_dir(base_dir)` — Get responses directory path
 - `get_rules_dir(base_dir)` — Get rules directory path (default `.mdfs/rules`)
-- `get_rules_always()` — Get `rules_always` glob patterns (default `00-*`)
+- `get_rules_always()` — Get `rules_always` glob patterns (default: the three reserved ranges `0[0-9]-*`, `1[0-9]-*`, `2[0-9]-*`)
 - `is_configured()` — Check if config file exists
 - `create_default_config(path)` — Create default `.mdfsrc.yaml`
 - `override(contexts_dir, responses_dir, rules_dir, rules_always)` — Override config with command-line arguments (takes precedence over `.mdfsrc.yaml`)
@@ -380,11 +400,12 @@ See `mdfs/utils.py` source for additional helper functions (validation, path han
 Responsible for:
 - Reading project files
 - Formatting with MDFS markers
-- Building context files with system prompt and rules
+- Building context documents with the rules block (packaged core + project rules)
 - Rules-only mode (no files) and trailing Question section (`-q/--query`)
 
 **Key functions**:
-- `bundle()` — Main bundling logic
+- `bundle()` — Main bundling logic (`include_preamble=False` emits no rules text at all)
+- `QUICK_REMINDER_TEXT` — reminder emitted before each file (preamble wrapper only)
 - `RULES_ONLY_FOOTER` — persistence note appended in rules-only mode
 
 ### `mdfs/core/extractor.py` — File Extraction & Patching
@@ -435,8 +456,9 @@ Responsible for:
 Responsible for:
 - Loading `.mdfs/rules/*.md` files (plain Markdown, no frontmatter)
 - Selection: filename globs (config `rules_always` + CLI `--rules`)
-- Ordering: filename order (numeric prefixes), no priority field
-- Guaranteeing the packaged `00-file-output-format.md` fallback
+- Arrangement around the packaged core: project `0x-*` before it,
+  `2x-*` (and anything else selected) after it, project `1x-*` replaces it
+- Loading the packaged core: `mdfs/data` `1x-*` files
 
 ---
 
@@ -637,30 +659,32 @@ Before committing changes:
 ```
 .mdfs/
 ├── .gitignore              # Prevents contexts/ and responses/ from being tracked
-├── rules/                  # System prompt rules (plain .md files, no frontmatter)
+├── rules/                  # Project rules (plain .md files; 0x-*/2x-* extend the packaged core, 1x-* replaces it)
 ├── contexts/               # Generated context files (gitignored)
 │   └── <timestamp>__<label>.md
 └── responses/              # Generated response files (gitignored)
     └── <timestamp>__<label>.md
 ```
 
-### Packaged file output format rule
+### Packaged core rules
 
-**Location**: `mdfs/data/00-file-output-format.md` — a real file inside
-the package, the **single source of truth** (no duplicate constant in
-Python; the former `default_system_prompt.py` module is removed)
+**Location**: `mdfs/data/*.md` — real files inside the package, the
+**single source of truth** (no duplicate constants in Python)
 
-**Content**: Rule that teaches LLMs to output files in MDFS format
+**Files** (the `1x-*` range — included in every bundle):
+- `10-mandatory-format-rules-header.md` — mandatory format rules header
+- `11-file-output-format.md` — file/patch output format rules
+- `12-markdown-links-rules.md` — markdown link rules
 
 **Used by**:
-- `mdfs/core/rules.py` — `built_in_rule()` reads it: packaged fallback
-  for bundles when the project has no such rule in `.mdfs/rules/`
-- `mdfs init` — writes it into the project rules directory
+- `mdfs/core/rules.py` — `built_in_rules()` loads them: the default core
+  of every bundle, replaced in full when the project rules directory
+  contains any `1x-*` file
+- `mdfs init` — writes editable copies into the project rules directory (existing files are never overwritten)
 
 **Format**: Markdown with sections on markers, fence depth, patching, etc.
 
-**Note**: `PREAMBLE_TEXT` and `QUICK_REMINDER_TEXT` live in
-`mdfs/core/bundler.py` (the only consumer)
+**Note**: `QUICK_REMINDER_TEXT` lives in `mdfs/core/bundler.py` (the only consumer)
 
 ### File Formats
 
@@ -704,6 +728,6 @@ Used in:
 
 ---
 
-**Last Updated**: 2026-11-12
+**Last Updated**: 2026-11-21
 
 **Document Status**: Living document. Update whenever making changes to commands, functions, or architecture.
