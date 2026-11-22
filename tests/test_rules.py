@@ -3,14 +3,15 @@
 import shutil
 import tempfile
 import unittest
+from fnmatch import fnmatch
 from pathlib import Path
 
 from mdfs.core.rules import (
-    BUILTIN_RULE_NAME,
+    CORE_RULE_GLOB,
     DATA_DIR,
-    DEFAULT_RULE_NAME,
+    DEFAULT_RULE_GLOBS,
     Rule,
-    built_in_rule,
+    built_in_rules,
     load_rules,
     render_rule,
     render_rules,
@@ -56,11 +57,15 @@ class TestLoadRules(unittest.TestCase):
         self.assertEqual([r.name for r in result],
                          ["00-first.md", "10-middle.md", "90-last.md"])
 
-    def test_default_glob_selects_only_prefix_00(self):
-        write(self.rules / DEFAULT_RULE_NAME, "Format")
+    def test_default_globs_select_reserved_ranges(self):
+        """Default selection covers the 0x/1x/2x ranges, nothing else."""
+        write(self.rules / "00-format.md", "Format")
         write(self.rules / "10-style.md", "Style")
-        result = load_rules(self.rules, ["00-*"])
-        self.assertEqual([r.name for r in result], [DEFAULT_RULE_NAME])
+        write(self.rules / "20-domain.md", "Domain")
+        write(self.rules / "30-notes.md", "Notes")
+        result = load_rules(self.rules, DEFAULT_RULE_GLOBS)
+        self.assertEqual([r.name for r in result],
+                         ["00-format.md", "10-style.md", "20-domain.md"])
 
     def test_multiple_globs_are_unioned(self):
         write(self.rules / "00-format.md", "Format")
@@ -94,25 +99,32 @@ class TestLoadRules(unittest.TestCase):
         self.assertEqual(result[0].body, "Style body")
 
 
-class TestBuiltInRule(unittest.TestCase):
+class TestBuiltInRules(unittest.TestCase):
+    """The packaged core: mdfs/data files in the 1x-* range."""
 
-    def test_name_and_body(self):
-        rule = built_in_rule()
-        packaged = (DATA_DIR / DEFAULT_RULE_NAME).read_text(encoding="utf-8")
-        self.assertEqual(rule.name, BUILTIN_RULE_NAME)
-        self.assertEqual(rule.body, packaged.rstrip())
+    def test_matches_packaged_files(self):
+        rules = built_in_rules()
+        names = [r.name for r in rules]
+        # Filename order, every name inside the core range
+        self.assertEqual(names, sorted(names))
+        for rule in rules:
+            self.assertTrue(fnmatch(rule.name, CORE_RULE_GLOB))
+            packaged = (DATA_DIR / rule.name).read_text(encoding="utf-8")
+            self.assertEqual(rule.body, packaged.strip())
 
-    def test_packaged_file_is_the_single_source(self):
-        """The packaged copy is a real file in mdfs/data/ (no duplicate constant)."""
-        packaged = DATA_DIR / DEFAULT_RULE_NAME
-        self.assertTrue(packaged.is_file())
-        body = packaged.read_text(encoding="utf-8")
-        self.assertIn("# Rule: File Output Format", body)
-        # init writes exactly this file (+ trailing newline)
-        self.assertEqual(built_in_rule().body + "\n", body if body.endswith("\n") else body + "\n")
+    def test_known_core_files_present(self):
+        names = [r.name for r in built_in_rules()]
+        self.assertIn("10-mandatory-format-rules-header.md", names)
+        self.assertIn("11-file-output-format.md", names)
+        self.assertIn("12-markdown-links-rules.md", names)
 
-    def test_builtin_name_has_no_md_suffix(self):
-        self.assertFalse(BUILTIN_RULE_NAME.endswith(".md"))
+    def test_packaged_files_exist(self):
+        """The core files are real files in mdfs/data/ (package data)."""
+        for name in ("10-mandatory-format-rules-header.md",
+                     "11-file-output-format.md",
+                     "12-markdown-links-rules.md"):
+            self.assertTrue((DATA_DIR / name).is_file())
+            self.assertIn(name, [r.name for r in built_in_rules()])
 
 
 class TestRenderRule(unittest.TestCase):
@@ -150,7 +162,7 @@ class TestRenderRules(unittest.TestCase):
 
 
 class TestResolveRules(unittest.TestCase):
-    """Built-in fallback when 00-file-output-format.md is absent."""
+    """Project rules arranged around the packaged 1x-* core."""
 
     def setUp(self):
         self.tmpdir = tempfile.mkdtemp()
@@ -159,41 +171,67 @@ class TestResolveRules(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmpdir)
 
-    def test_missing_dir_falls_back_to_builtin(self):
-        result = resolve_rules(self.rules, ["00-*"])
-        self.assertIn('name="default-file-output-format"', result)
-        self.assertIn("File Output Format", result)
+    def test_missing_dir_yields_core_only(self):
+        result = resolve_rules(self.rules, DEFAULT_RULE_GLOBS)
+        self.assertIn('name="10-mandatory-format-rules-header.md"', result)
+        self.assertIn('name="11-file-output-format.md"', result)
+        self.assertIn('name="12-markdown-links-rules.md"', result)
 
-    def test_builtin_goes_first(self):
-        write(self.rules / "10-style.md", "Style")
-        result = resolve_rules(self.rules, ["1*"])
-        builtin_pos = result.find("default-file-output-format")
-        style_pos = result.find("name=\"10-style.md\"")
-        self.assertLess(builtin_pos, style_pos)
+    def test_project_0x_goes_before_core(self):
+        write(self.rules / "00-style.md", "Style rule")
+        result = resolve_rules(self.rules, DEFAULT_RULE_GLOBS)
+        self.assertIn("Style rule", result)
+        self.assertLess(result.find('name="00-style.md"'),
+                        result.find('name="10-mandatory-format-rules-header.md"'))
 
-    def test_project_file_present_no_builtin(self):
-        write(self.rules / DEFAULT_RULE_NAME, "Project format rule")
-        result = resolve_rules(self.rules, ["00-*"])
-        self.assertIn("Project format rule", result)
-        self.assertNotIn("default-file-output-format", result)
+    def test_project_2x_goes_after_core(self):
+        write(self.rules / "20-extra.md", "Extra rule")
+        result = resolve_rules(self.rules, DEFAULT_RULE_GLOBS)
+        self.assertIn("Extra rule", result)
+        self.assertGreater(result.find('name="20-extra.md"'),
+                           result.find('name="12-markdown-links-rules.md"'))
 
-    def test_file_present_but_not_selected_no_fallback(self):
-        write(self.rules / DEFAULT_RULE_NAME, "Project format rule")
-        write(self.rules / "10-style.md", "Style")
-        result = resolve_rules(self.rules, ["1*"])
-        self.assertIn("Style", result)
-        self.assertNotIn("File Output Format", result)
+    def test_project_1x_replaces_core(self):
+        """Any project 1x-* rule replaces the whole packaged core."""
+        write(self.rules / "10-custom.md", "Custom core rule")
+        result = resolve_rules(self.rules, DEFAULT_RULE_GLOBS)
+        self.assertIn("Custom core rule", result)
+        self.assertNotIn("MANDATORY FORMAT RULES", result)
+        self.assertNotIn("File Output Rules", result)
+        self.assertNotIn("Markdown Link Rules", result)
 
-    def test_nothing_selected_returns_empty(self):
-        write(self.rules / DEFAULT_RULE_NAME, "Project format rule")
-        self.assertEqual(resolve_rules(self.rules, ["9*"]), "")
+    def test_full_arrangement_order(self):
+        write(self.rules / "00-first.md", "First project rule")
+        write(self.rules / "20-last.md", "Last project rule")
+        result = resolve_rules(self.rules, DEFAULT_RULE_GLOBS)
+        head = result.find("First project rule")
+        core = result.find("File Output Rules")
+        tail = result.find("Last project rule")
+        self.assertLess(head, core)
+        self.assertLess(core, tail)
 
-    def test_default_glob_on_project_dir(self):
-        write(self.rules / DEFAULT_RULE_NAME, "Project format rule")
-        write(self.rules / "10-style.md", "Style")
-        result = resolve_rules(self.rules, ["00-*"])
-        self.assertIn("Project format rule", result)
-        self.assertNotIn("Style", result)
+    def test_out_of_range_selected_rules_follow_2x(self):
+        write(self.rules / "20-extra.md", "Extra rule")
+        write(self.rules / "30-notes.md", "Notes rule")
+        result = resolve_rules(self.rules, ["2[0-9]-*", "3*"])
+        self.assertLess(result.find("Extra rule"), result.find("Notes rule"))
+        self.assertIn("File Output Rules", result)
+
+    def test_unselected_ranges_excluded_but_core_kept(self):
+        write(self.rules / "00-style.md", "Style rule")
+        write(self.rules / "20-extra.md", "Extra rule")
+        result = resolve_rules(self.rules, ["0[0-9]-*"])
+        self.assertIn("Style rule", result)
+        self.assertNotIn("Extra rule", result)
+        # The packaged core is always included
+        self.assertIn("File Output Rules", result)
+
+    def test_cli_glob_selection_extends_default(self):
+        write(self.rules / "90-anything.md", "Anything rule")
+        result = resolve_rules(self.rules, [*DEFAULT_RULE_GLOBS, "9*"])
+        self.assertIn("Anything rule", result)
+        self.assertGreater(result.find("Anything rule"),
+                           result.find("File Output Rules"))
 
 
 if __name__ == "__main__":

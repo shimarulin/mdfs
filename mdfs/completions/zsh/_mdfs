@@ -33,7 +33,8 @@ _mdfs() {
                         '--dir[Project directory]:directory:_directories' \
                         '--contexts-dir[Override contexts directory]:directory:_directories' \
                         '--responses-dir[Override responses directory]:directory:_directories' \
-                        '--rules-dir[Override rules directory]:directory:_directories'
+                        '--rules-dir[Override rules directory]:directory:_directories' \
+                        '--preset[Deliver a packaged rule preset into .mdfs/rules]:preset:'
                     ;;
                 bundle)
                     _arguments \
@@ -48,7 +49,7 @@ _mdfs() {
                         '--query[User question to append to the bundle]:query:' \
                         '--clip[Also copy the bundle to clipboard]' \
                         '--rules[Include rules by filename globs]:glob:' \
-                        '--no-preamble[Disable preamble and table of contents]' \
+                        '--no-preamble[No rules text or TOC, only files]' \
                         '--no-gitignore[Include gitignored files]' \
                         '--contexts-dir[Override contexts directory]:directory:_directories' \
                         '--responses-dir[Override responses directory]:directory:_directories' \

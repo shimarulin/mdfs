@@ -249,9 +249,9 @@ class TestBundle(unittest.TestCase):
         """Test bundle with preamble enabled (default)."""
         result = bundle(self.tmpdir, ["src/main.py"], include_preamble=True,
                         rules="My rule")
-        self.assertIn("MANDATORY FORMAT RULES", result)
         self.assertIn(RULES_START_MARKER, result)
         self.assertIn(RULES_END_MARKER, result)
+        self.assertIn("My rule", result)
         self.assertIn("QUICK REMINDER", result)
         self.assertIn("## Содержание", result)
         self.assertIn("<!-- file: \"src/main.py\" -->", result)
@@ -281,10 +281,10 @@ class TestBundle(unittest.TestCase):
         self.assertIn("- [src/utils.py]", result)
 
     def test_preamble_default_enabled(self):
-        """Test that preamble is enabled by default."""
+        """Test that the preamble wrapper is enabled by default."""
         result = bundle(self.tmpdir, ["src/main.py"])
-        self.assertIn("MANDATORY FORMAT RULES", result)
         self.assertIn("QUICK REMINDER", result)
+        self.assertIn("## Содержание", result)
 
     # ----- rules from .mdfs/rules/ -----
 
@@ -293,10 +293,23 @@ class TestBundle(unittest.TestCase):
         result = bundle(self.tmpdir, ["src/main.py"], rules="My custom rule")
         rules_start = result.find(RULES_START_MARKER)
         rules_end = result.find(RULES_END_MARKER)
-        self.assertTrue(0 < rules_start < rules_end)
+        # The rules block opens the document now (the mandatory header is
+        # a packaged core rule inside it)
+        self.assertTrue(0 <= rules_start < rules_end)
         block = result[rules_start:rules_end]
         self.assertIn("My custom rule", block)
-        self.assertIn("MANDATORY FORMAT RULES", result)
+
+    def test_no_preamble_omits_rules_text(self):
+        """--no-preamble never emits the rules files' text."""
+        full = bundle(self.tmpdir, ["src/main.py"],
+                      include_preamble=False, rules="Secret rules")
+        self.assertNotIn("Secret rules", full)
+        self.assertNotIn(RULES_START_MARKER, full)
+        self.assertIn("<!-- file: \"src/main.py\" -->", full)
+        # Rules-only mode: no preamble -> no rules text, nothing to send
+        rules_only = bundle(self.tmpdir, [],
+                            include_preamble=False, rules="Secret rules")
+        self.assertEqual(rules_only, "")
 
     def test_rules_block_markers_and_rule_framing(self):
         """Rules block uses mdfs:rules markers; every rule is framed."""
@@ -313,13 +326,10 @@ class TestBundle(unittest.TestCase):
         self.assertIn('<!-- mdfs:rule:start name="rule.md" -->', result)
         self.assertIn('<!-- mdfs:rule:end name="rule.md" -->', result)
 
-    def test_no_rules_no_builtin_prompt(self):
-        """Without rules the built-in prompt is not embedded in the bundle."""
+    def test_no_rules_no_rules_block(self):
+        """Without rules text the rules block is not embedded."""
         result = bundle(self.tmpdir, ["src/main.py"], rules=None)
         self.assertNotIn(RULES_START_MARKER, result)
-        self.assertNotIn("# Rule: File Output Format", result)
-        # Preamble and document flow are intact
-        self.assertIn("MANDATORY FORMAT RULES", result)
         self.assertIn("<!-- file: \"src/main.py\" -->", result)
 
     def test_rules_empty_not_added(self):
@@ -343,11 +353,10 @@ class TestBundle(unittest.TestCase):
         self.assertNotIn("Now process the following document", result)
 
     def test_rules_only_mode_without_rules(self):
-        """Rules-only mode without any rules: preamble only, no rules block."""
+        """Rules-only mode without rules text: empty document."""
         result = bundle(self.tmpdir, [])
+        self.assertEqual(result, "")
         self.assertNotIn(RULES_START_MARKER, result)
-        self.assertNotIn(RULES_END_MARKER, result)
-        self.assertIn("MANDATORY FORMAT RULES", result)
 
     # ----- question section -----
 

@@ -19,6 +19,7 @@ complete -c mdfs -n '__fish_seen_subcommand_from init' -s d -l dir -r -d 'Projec
 complete -c mdfs -n '__fish_seen_subcommand_from init' -l contexts-dir -r -d 'Override contexts directory'
 complete -c mdfs -n '__fish_seen_subcommand_from init' -l responses-dir -r -d 'Override responses directory'
 complete -c mdfs -n '__fish_seen_subcommand_from init' -l rules-dir -r -d 'Override rules directory'
+complete -c mdfs -n '__fish_seen_subcommand_from init' -l preset -r -d 'Deliver a packaged rule preset into .mdfs/rules'
 
 # bundle
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -s d -l dir -r -d 'Project directory'
@@ -27,7 +28,7 @@ complete -c mdfs -n '__fish_seen_subcommand_from bundle' -s o -l output -r -d 'C
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -s q -l query -r -d 'User question to append to the bundle'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l clip -d 'Also copy the bundle to clipboard'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l rules -r -d 'Additional rules to include, by filename globs'
-complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l no-preamble -d 'Disable preamble and table of contents'
+complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l no-preamble -d 'No rules text or TOC, only files'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l no-gitignore -d 'Include files that are in .gitignore'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l contexts-dir -r -d 'Override contexts directory'
 complete -c mdfs -n '__fish_seen_subcommand_from bundle' -l responses-dir -r -d 'Override responses directory'

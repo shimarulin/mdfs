@@ -46,10 +46,13 @@ class BundleCommand(BaseCommand):
         appends the user question and copies the result to the clipboard.
 
         Rules are selected by filename globs: config ``rules_always``
-        (default ``00-*``) plus the ``--rules`` globs (``*`` = all).
-        Custom format instructions belong in the rules directory (e.g.
-        ``.mdfs/rules/00-file-output-format.md``) — there is no separate
-        system prompt argument.
+        (default: the reserved ``0x``/``1x``/``2x`` ranges) plus the
+        ``--rules`` globs (``*`` = all). The packaged core rules
+        (``mdfs/data`` ``1x-*`` files) are always included; project
+        ``0x-*`` rules go before the core, ``2x-*`` (and anything else
+        selected) after it, and project ``1x-*`` rules replace the core.
+        Custom format instructions belong in the rules directory — there
+        is no separate system prompt argument.
 
         Returns:
             Exit code (0 for success)

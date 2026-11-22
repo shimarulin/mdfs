@@ -18,30 +18,54 @@ class TestInit(unittest.TestCase):
             config_file = Path(tmpdir) / ".mdfsrc.yaml"
             self.assertTrue(config_file.is_file())
 
-    def test_creates_default_rule_only(self):
-        """Init creates the default rule file, but not contexts/responses."""
+    def test_seeds_core_rule_files(self):
+        """Init unpacks the packaged core rules into the rules dir."""
         with tempfile.TemporaryDirectory() as tmpdir:
             cmd = InitCommand(argparse.Namespace(dir=tmpdir))
             cmd.execute()
-            rule_file = (Path(tmpdir) / ".mdfs" / "rules"
-                         / "00-file-output-format.md")
-            self.assertTrue(rule_file.is_file())
-            self.assertIn("File Output Format", rule_file.read_text())
+            rules_dir = Path(tmpdir) / ".mdfs" / "rules"
+            names = sorted(p.name for p in rules_dir.iterdir())
+            self.assertEqual(
+                names,
+                ["10-mandatory-format-rules-header.md",
+                 "11-file-output-format.md",
+                 "12-markdown-links-rules.md"])
+            self.assertTrue(
+                all(p.read_text(encoding="utf-8").strip()
+                    for p in rules_dir.iterdir()))
             # contexts/responses are still created lazily by other commands
             self.assertFalse((Path(tmpdir) / ".mdfs" / "contexts").is_dir())
             self.assertFalse((Path(tmpdir) / ".mdfs" / "responses").is_dir())
 
     def test_respects_configured_rules_dir(self):
-        """Init writes the default rule into the configured rules_dir."""
+        """Init seeds the configured rules_dir, not the default one."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config_file = Path(tmpdir) / ".mdfsrc.yaml"
             config_file.write_text(
                 'rules_dir: "custom-rules"\n', encoding="utf-8")
             cmd = InitCommand(argparse.Namespace(dir=tmpdir))
             cmd.execute()
-            rule_file = Path(tmpdir) / "custom-rules" / "00-file-output-format.md"
-            self.assertTrue(rule_file.is_file())
+            self.assertTrue(
+                (Path(tmpdir) / "custom-rules"
+                 / "11-file-output-format.md").is_file())
             self.assertFalse((Path(tmpdir) / ".mdfs" / "rules").is_dir())
+
+    def test_does_not_overwrite_existing_rules(self):
+        """Existing rule files are user edits — init never overwrites."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            rules_dir = Path(tmpdir) / ".mdfs" / "rules"
+            rules_dir.mkdir(parents=True)
+            target = rules_dir / "10-mandatory-format-rules-header.md"
+            target.write_text("# My custom header\n", encoding="utf-8")
+            cmd = InitCommand(argparse.Namespace(dir=tmpdir))
+            cmd.execute()
+            self.assertEqual(target.read_text(encoding="utf-8"),
+                             "# My custom header\n")
+            # The remaining core files are still seeded
+            self.assertTrue(
+                (rules_dir / "11-file-output-format.md").is_file())
+            self.assertTrue(
+                (rules_dir / "12-markdown-links-rules.md").is_file())
 
     def test_idempotent(self):
         """Test that init can be run multiple times safely."""
@@ -54,10 +78,14 @@ class TestInit(unittest.TestCase):
             # Config file should exist
             config_file = Path(tmpdir) / ".mdfsrc.yaml"
             self.assertTrue(config_file.is_file())
-            # Rule file must not be overwritten or duplicated
-            rule_file = (Path(tmpdir) / ".mdfs" / "rules"
-                         / "00-file-output-format.md")
-            self.assertTrue(rule_file.is_file())
+            # Exactly the core rule files, no duplicates or overwrites
+            rules_dir = Path(tmpdir) / ".mdfs" / "rules"
+            names = sorted(p.name for p in rules_dir.iterdir())
+            self.assertEqual(
+                names,
+                ["10-mandatory-format-rules-header.md",
+                 "11-file-output-format.md",
+                 "12-markdown-links-rules.md"])
 
     def test_saves_override_to_config(self):
         """Init with --rules-dir persists the override to .mdfsrc.yaml."""

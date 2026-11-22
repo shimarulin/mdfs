@@ -183,9 +183,12 @@ responses_dir: ".mdfs/responses"
 rules_dir: ".mdfs/rules"
 
 # Rules included in every bundle (filename globs).
-# Default: only the file output format rule. Use ["*"] for all rules.
+# Default: the three reserved ranges — project 0x-* rules go before the
+# packaged core, 2x-* rules after it; project 1x-* rules replace the core.
 rules_always:
-  - "00-*"
+  - "0[0-9]-*"
+  - "1[0-9]-*"
+  - "2[0-9]-*"
 ```
 
 ### Using Configuration
@@ -200,25 +203,30 @@ rules_always:
 
 ### Rules (`.mdfs/rules/`)
 
-MDFS includes project rules in every bundle. Rules are plain Markdown
-files in `.mdfs/rules/` — no frontmatter, no metadata: the entire file
-is the rule body.
+Every bundle carries the **packaged core rules** — files shipped with
+mdfs in the `1x-*` range: `10-mandatory-format-rules-header.md` (the
+mandatory format rules header), `11-file-output-format.md` (file/patch
+output format rules) and `12-markdown-links-rules.md` (markdown link
+rules). Project rules are plain Markdown files in `.mdfs/rules/` — no
+frontmatter, no metadata: the entire file is the rule body.
 
-**Selection** is by filename globs, **ordering** by the filesystem:
+**Arrangement** — project rules are placed around the core by the
+numeric range of their file name:
 
-1. Files are loaded in **filename order** — use numeric prefixes
-   (`00-system.md`, `10-style.md`, `20-domain.md`) to pin the sequence
-2. Which rules are included is controlled by filename globs:
-   - config `rules_always` — rules included in **every** bundle
-     (default: `00-*`, i.e. only the file output format rule)
-   - `bundle --rules GLOB` — additional rules for a single bundle;
-     repeatable and comma-separated (`--rules '1*,2*'`), `*` = all
-3. The two glob sets are combined (union)
+1. `0x-*` files go **before** the core (project conventions, style, etc.)
+2. `1x-*` files **replace** the packaged core entirely (custom format rules)
+3. `2x-*` files — and anything else selected — go **after** the core
+   (domain rules, memory notes, etc.)
 
-The file output format rule (`00-file-output-format.md`) is special:
-`mdfs init` writes it into the project, and if it is absent from the
-rules directory, the built-in copy shipped with the package is used
-automatically.
+Within each group, files are loaded in **filename order** — use numeric
+prefixes (`00-system.md`, `20-domain.md`) to pin the sequence.
+
+**Selection** is by filename globs, combined from two sources (union):
+
+- config `rules_always` — rules included in **every** bundle
+  (default: `0[0-9]-*`, `1[0-9]-*`, `2[0-9]-*` — the three reserved ranges)
+- `bundle --rules GLOB` — additional rules for a single bundle;
+  repeatable and comma-separated (`--rules '3*,4*'`), `*` = all
 
 **Notes:**
 - Non-markdown files and empty files are skipped
@@ -235,19 +243,29 @@ automatically.
 
 ### `mdfs init`
 
-Create `.mdfsrc.yaml` configuration file in the current project.
+Create `.mdfsrc.yaml` configuration file and seed the rules directory
+in the current project.
 
 ```bash
 mdfs init                   # initialize in current directory
 mdfs init -d /path/to/proj  # initialize in specific directory
 mdfs init --rules-dir ./my-rules  # customize rules directory (saved to config)
+mdfs init --preset qwen,glossary  # deliver packaged rule presets
 ```
 
 Creates:
 ```
-.mdfsrc.yaml                          # Configuration file with default paths
-.mdfs/rules/00-file-output-format.md  # File output format rule (editable copy)
+.mdfsrc.yaml         # Configuration file with default paths
+.mdfs/rules/1x-*.md  # Editable copies of the packaged core rules
+.mdfs/guides/*.md     # Test guides for verifying the core rules in a live chat
 ```
+
+Every run also delivers the packaged test guides (`directive-cases.md`,
+`field-acceptance-test.md`) into `.mdfs/guides/` — a methodology, not rule
+files: they never enter a bundle. With `--preset NAME`
+(repeatable/comma-separated) it additionally copies packaged preset files
+into the rules directory; the glossary preset is instantiated per project
+— see [Presets](#presets).
 
 **Why**: Sets up configuration for MDFS workflow. Safe to run multiple times.
 
@@ -256,9 +274,12 @@ Creates:
 - Alternatively, you can create them manually: `mkdir -p .mdfs/{contexts,responses,rules}`
 - Add to `.gitignore`: `echo ".mdfs/contexts\n.mdfs/responses" >> .gitignore`
 
-> **Note**: `00-file-output-format.md` is the built-in format rule as an
-> editable file — tune it to your project. If you delete it, the built-in
-> packaged copy is used instead.
+> **Note**: `mdfs init` copies the packaged core rules (`mdfs/data`
+> `1x-*` files) into `.mdfs/rules/` as editable files — tune them to
+> your project; the copies replace the packaged core in bundles.
+> Re-running `mdfs init` never overwrites your edits. Project rules
+> that extend the core use the `0x-*` (before the core) and `2x-*`
+> (after it) ranges.
 >
 > Directory override flags (`--contexts-dir`, `--responses-dir`, `--rules-dir`)
 > are persisted back to `.mdfsrc.yaml` while preserving existing comments.
@@ -287,7 +308,7 @@ mdfs bundle src/*.py --no-gitignore    # include .gitignore'd files
 | `-q, --query` | User question to append to the bundle |
 | `--clip` | Also copy the bundle to clipboard |
 | `--rules GLOB` | Extra rules to include, by filename globs (repeatable/comma-separated, `*` = all). On top of config `rules_always` |
-| `--no-preamble` | Disable preamble and table of contents |
+| `--no-preamble` | No rules text or TOC — only the file sections (and the question) |
 | `--no-gitignore` | Include files that are in `.gitignore` |
 
 **Usage notes:**
@@ -436,15 +457,20 @@ LLMs are bad at counting lines. MDFS handles this:
 This means LLM-generated patches work even when `@@` numbers are wrong,
 as long as the context lines are correct.
 
-## System prompt
+## Format rules
 
-The system prompt teaches the LLM to output files in MDFS format.
-The bundler automatically prepends it to every context file.
+The format rules teach the LLM to output files in MDFS format. They
+ship with the package (`mdfs/data` `1x-*` files) and the bundler
+includes them in every context automatically — no setup needed:
 
-The format rules live in `.mdfs/rules/00-file-output-format.md`
-(created by `mdfs init`; packaged fallback when absent) — edit that file
-to tune them. You can also add project rules by placing files in
-`.mdfs/rules/` (see [Rules](#rules-mdfsrules)).
+- `10-mandatory-format-rules-header.md` — the mandatory format rules header
+- `11-file-output-format.md` — file/patch output format rules
+- `12-markdown-links-rules.md` — markdown link rules
+
+To tune them for your project, place your own `1x-*` files into
+`.mdfs/rules/` — they replace the packaged core. To extend the core,
+use `0x-*` files (included before it) and `2x-*` files (included after
+it); see [Rules](#rules-mdfsrules).
 
 To preview the ready-to-paste session-start document, run `mdfs bundle`
 without file arguments (add `--clip` to also copy it to the clipboard).
@@ -453,13 +479,97 @@ In a rules-only bundle (`mdfs bundle` without files), the document ends
 with a note that the rules apply to the entire conversation, so a single
 paste at session start covers all subsequent messages.
 
+## Presets
+
+Presets are packaged sets of rule files shipped with mdfs
+(`mdfs/data/presets/`). `mdfs init --preset NAME` copies a preset's
+files into the project rules directory — never overwriting existing
+files. The flag is repeatable and comma-separated:
+
+```bash
+mdfs init --preset qwen --preset glossary
+mdfs init --preset qwen,glossary
+```
+
+| Preset | Files | Purpose |
+|--------|-------|---------|
+| `qwen` | `00-agent-conduct.md`, `20-mdfs-adapter.md` | Agent conduct conventions (`0x-*`, before the core) + mdfs adapter (`2x-*`, after it) |
+| `glossary` | `21-agent-terms.md` | Bilateral project glossary — teaches the chat agent your vocabulary |
+
+Delivered preset files land in `.mdfs/rules/` and follow the standard
+range rules: `00-…` is bundled before the packaged core, `20-…`/`21-…`
+after it. The test guides are **not** a preset — see below.
+
+### The qwen preset
+
+Two rules written for Qwen-model chats that wrap around the packaged
+mdfs core:
+
+- **`00-agent-conduct.md`** — agent conduct conventions: tool use (always
+  attempt the call, quote exact errors), environment verification,
+  deliverables (file map + delete/replace lists), memory scopes,
+  terminology and amendment protocol. The `0x-*` prefix places it
+  **before** the packaged core.
+- **`20-mdfs-adapter.md`** — a thin adapter between the conduct set and
+  the mdfs format block that extends the agent's output: answer
+  composition (file blocks first), citation placement, fences deeper
+  than six backticks, `"mdfs off"` / `"mdfs on"` switch. The `2x-*`
+  prefix places it **after** the core.
+
+Edit the delivered copies freely; drop sections you don't need
+(e.g. the memory protocol).
+
+### The glossary preset
+
+A **bilateral glossary** of working terms, so the chat agent understands
+the vocabulary you use for the project — terms coined, borrowed or
+repurposed in conversation. It ships as a full template that `mdfs init`
+instantiates per project at delivery:
+
+- `<project>` — replaced with the project root directory name (the
+  directory holding `.mdfs`), in the title and the scope;
+- `<PREFIX>` — replaced with an uppercase ID prefix derived from that
+  name: initials of the words when the name has separators
+  (`long-remote-tests` → `LRT`), otherwise the first three letters
+  (`mdfs` → `MDF`).
+
+The result is a regular rule (`21-agent-terms.md`, `2x-*` range)
+included in every bundle — no separate glossary directory. Add terms to
+the table as they are settled; the table schema, rules of use and growth
+control live inside the file.
+
+### Test guides (`mdfs init` delivers them by default)
+
+`directive-cases.md` and `field-acceptance-test.md` are **not a preset**
+and not rule files: they are a guide — a methodology for checking the
+core rules in a live chat when you refine them. `mdfs init` writes them
+into `.mdfs/guides/` on every run (never overwriting), together with a
+short `README.md` index, outside the rules directory — so they never
+enter a bundle. The file names deliberately carry no `0x-`/`1x-`/`2x-`
+range prefixes: those are reserved for rules, so a guide can never
+match the rule globs even if misplaced into `.mdfs/rules/`.
+
+- **`directive-cases.md`** — 17 cases (C01–C17) for format directives:
+  patch vs full blocks, answer-wide vs path scope, mentions inside
+  backticks, unknown tags, persistence across messages. A fail on
+  C09/C10 means the format is unsafe to keep enabled.
+- **`field-acceptance-test.md`** — end-to-end test of the whole rules
+  field (conduct + format + adapter) in a fresh chat with no repository
+  attached: turns T0–T6, each with input, expected output and fail
+  signals; T1, T2 and T4 are blocking. Includes a run-record table.
+
+Run the turns/cases in order, paste the input *fence content* (not the
+fence), compare each answer against the Expected column, and fill the
+run record before the next rule change.
+
 ## Project layout with MDFS
 
 ```
 your-project/
 ├── .mdfs/
-│   ├── rules/
-│   │   └── 00-file-output-format.md  ← LLM instructions (in git)
+│   ├── rules/                   ← project rules: 0x-* before the packaged
+│   │                              core, 2x-* after it; a 1x-* file replaces
+│   │                              the core (in git)
 │   ├── contexts/                ← generated, gitignored
 │   └── responses/               ← generated, gitignored
 ├── PROJECT.md                   ← project manifest (always in LLM slot 1)

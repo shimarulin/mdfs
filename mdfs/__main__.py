@@ -104,8 +104,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=False)
 
-    sub.add_parser("init", help="Initialize .mdfs directory",
-                   parents=[overrides])
+    p_init = sub.add_parser("init", help="Initialize .mdfs directory",
+                            parents=[overrides])
+    p_init.add_argument("--preset", action="append", metavar="NAME",
+                        help="Deliver a packaged rule preset into .mdfs/rules "
+                             "(comma-separated or repeated, e.g. --preset qwen,glossary; "
+                             "the 'glossary' template is instantiated per project)")
 
     p_bundle = sub.add_parser(
         "bundle", help="Bundle rules and/or files into context.md",
