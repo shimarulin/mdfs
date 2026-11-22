@@ -734,11 +734,14 @@ overwrites; repeatable and comma-separated flag).
   per project at delivery (`<project>` → root directory name, `<PREFIX>`
   → derived uppercase ID prefix)
 
-**Test guides** (not a preset): `mdfs/data/guides/directive-cases.md`,
-`field-acceptance-test.md` — the chat-side methodology for verifying the
-core rules in a live chat. Delivered by every `mdfs init` into
-`.mdfs/guides/` (plain copies, never overwritten); not rule files, so
-never part of the rules and never bundled. See `unpack_guides()`.
+**Test guides** (not a preset): `mdfs/data/guides/README.md` (index),
+`directive-cases.md`, `field-acceptance-test.md` — the chat-side
+methodology for verifying the core rules in a live chat. Delivered by
+every `mdfs init` into `.mdfs/guides/` (plain copies, never
+overwritten); not rule files, so never part of the rules and never
+bundled. Guide file names carry no numeric range prefixes on purpose:
+`0x-`/`1x-`/`2x-` are reserved for rules, so a guide never matches the
+rule globs even if misplaced into `.mdfs/rules/`. See `unpack_guides()`.
 
 **Placeholders** (substituted in any preset file at delivery):
 - `<project>` — the project root directory name (the directory holding `.mdfs`)

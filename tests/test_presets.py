@@ -133,7 +133,7 @@ class TestUnpackGuides(unittest.TestCase):
             written = unpack_guides(guides_dir)
             self.assertEqual(
                 sorted(p.name for p in written),
-                ["directive-cases.md", "field-acceptance-test.md"])
+                ["README.md", "directive-cases.md", "field-acceptance-test.md"])
             body = (guides_dir / "directive-cases.md").read_text(encoding="utf-8")
             self.assertIn("# Directive Cases", body)
 
@@ -146,7 +146,8 @@ class TestUnpackGuides(unittest.TestCase):
             target.write_text("# My own cases\n", encoding="utf-8")
             written = unpack_guides(guides_dir)
             self.assertEqual(
-                [p.name for p in written], ["field-acceptance-test.md"])
+                sorted(p.name for p in written),
+                ["README.md", "field-acceptance-test.md"])
             self.assertEqual(
                 target.read_text(encoding="utf-8"), "# My own cases\n")
 
@@ -192,7 +193,8 @@ class TestInitPresetFlag(unittest.TestCase):
             guides = sorted(
                 p.name for p in (project / ".mdfs" / "guides").iterdir())
             self.assertEqual(
-                guides, ["directive-cases.md", "field-acceptance-test.md"])
+                guides,
+                ["README.md", "directive-cases.md", "field-acceptance-test.md"])
             rules = sorted(
                 p.name for p in (project / ".mdfs" / "rules").iterdir())
             self.assertEqual(
@@ -214,7 +216,8 @@ class TestInitPresetFlag(unittest.TestCase):
                  "12-markdown-links-rules.md"])
             guides = sorted(p.name for p in (Path(tmpdir) / ".mdfs" / "guides").iterdir())
             self.assertEqual(
-                guides, ["directive-cases.md", "field-acceptance-test.md"])
+                guides,
+                ["README.md", "directive-cases.md", "field-acceptance-test.md"])
 
 
 if __name__ == "__main__":

@@ -543,8 +543,11 @@ control live inside the file.
 `directive-cases.md` and `field-acceptance-test.md` are **not a preset**
 and not rule files: they are a guide — a methodology for checking the
 core rules in a live chat when you refine them. `mdfs init` writes them
-into `.mdfs/guides/` on every run (never overwriting), outside the rules
-directory — so they never enter a bundle:
+into `.mdfs/guides/` on every run (never overwriting), together with a
+short `README.md` index, outside the rules directory — so they never
+enter a bundle. The file names deliberately carry no `0x-`/`1x-`/`2x-`
+range prefixes: those are reserved for rules, so a guide can never
+match the rule globs even if misplaced into `.mdfs/rules/`.
 
 - **`directive-cases.md`** — 17 cases (C01–C17) for format directives:
   patch vs full blocks, answer-wide vs path scope, mentions inside
