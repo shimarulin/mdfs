@@ -1,10 +1,12 @@
 """Integration tests for MDFS CLI commands."""
 
 import argparse
+import io
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
@@ -471,6 +473,26 @@ class TestPasteCommand(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         responses = list((self.project_root / ".mdfs" / "responses").glob("*.md"))
         self.assertEqual(responses, [])
+
+    @patch("mdfs.commands.paste.get_clipboard")
+    def test_paste_without_markers_warns(self, mock_clipboard):
+        """Paste of marker-less content warns but still saves and returns 0."""
+        mock_clipboard.return_value = "Plain prose answer about the topic.\n"
+
+        args = argparse.Namespace(
+            dir=str(self.project_root),
+            label="prose",
+            extract=False,
+            dry_run=False,
+        )
+        err = io.StringIO()
+        with redirect_stderr(err):
+            exit_code = PasteCommand(args).execute()
+
+        self.assertEqual(exit_code, 0)
+        self.assertIn("No mdfs markers found", err.getvalue())
+        responses = list((self.project_root / ".mdfs" / "responses").glob("*.md"))
+        self.assertEqual(len(responses), 1)
 
     @patch("mdfs.commands.paste.get_clipboard")
     def test_paste_empty_clipboard_fails_with_extract(self, mock_clipboard):
