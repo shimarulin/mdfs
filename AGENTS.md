@@ -204,7 +204,8 @@ class CommandNameCommand:
 **Process**:
 1. Reads from system clipboard (empty clipboard: prints an error and returns exit code `1`)
 2. Saves to responses directory with timestamp (with `--dry-run`: only reports what would be written, saves nothing)
-3. If `--extract`: invokes extraction and patching
+3. Reports the detected block counts (`N file(s), M patch(es) detected`); when both are zero, prints a neutral warning (`⚠️ No mdfs markers found — content saved as-is`) and still saves — plain prose answers without extractable blocks are legitimate
+4. If `--extract`: invokes extraction and patching
 
 ---
 
@@ -793,6 +794,6 @@ Used in:
 
 ---
 
-**Last Updated**: 2026-11-21
+**Last Updated**: 2026-11-22
 
 **Document Status**: Living document. Update whenever making changes to commands, functions, or architecture.

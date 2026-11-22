@@ -65,6 +65,13 @@ class PasteCommand(BaseCommand):
             f"     {len(files)} file(s), {len(patches)} patch(es) detected",
             file=sys.stderr,
         )
+        if not files and not patches:
+            # Neutral hint, not a verdict: plain prose answers are
+            # legitimate, they just carry no extractable blocks.
+            print(
+                "     ⚠️ No mdfs markers found — content saved as-is",
+                file=sys.stderr,
+            )
 
         if self.args.extract:
             print("  Extracting...", file=sys.stderr)

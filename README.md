@@ -315,6 +315,11 @@ mdfs bundle src/*.py --no-gitignore    # include .gitignore'd files
 - `files` are positional arguments (come before flags)
 - Multiple files/directories are supported
 - Paths are relative to project root
+- Quote the query with **single quotes** when it contains `` ` ``, `$`, or `!`:
+  in double quotes the shell treats backticks as command substitution and
+  executes the fragment before mdfs even starts (e.g. a query mentioning
+  `` `mdfs paste` `` actually runs `mdfs paste` and inserts its stdout —
+  empty — into the question text)
 
 **Session-start workflow** (rules-only bundle, no attachments needed):
 
@@ -352,6 +357,7 @@ mdfs paste "my label" -x --dry-run         # preview without writing
 - Without `--extract`, only saves the response file, doesn't process it
 - With `--extract`, also extracts files and applies patches (useful for single-command workflow)
 - `--dry-run` writes nothing: with or without `--extract`, it only reports the detected files/patches and the path the response would be saved to
+- If the content has no file/patch markers at all, a neutral warning is shown (`⚠️ No mdfs markers found — content saved as-is`); the response is still saved — plain prose answers without extractable blocks are legitimate
 - Empty clipboard: prints an error and exits with code `1`
 
 ### `mdfs extract`
